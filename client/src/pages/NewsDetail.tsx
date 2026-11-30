@@ -19,7 +19,7 @@ import {
   getAdjacentDispatches,
 } from "@/data/news";
 import CompatibleTooling from "@/components/product-detail/CompatibleTooling";
-import type { Blade } from "@/data/blades";
+import { getWebpImageSrcSet, type Blade } from "@/data/blades";
 import { getBladeById } from "@/data/locales";
 import { useTranslation } from "@/lib/useTranslation";
 
@@ -512,6 +512,59 @@ export default function NewsDetail() {
                         {formatHeadingCase(block.value)}
                       </h3>
                     );
+                  case "divider":
+                    return <hr key={i} className="my-8 border-slate-200" />;
+                  case "brandLogo":
+                    return (
+                      <img
+                        key={i}
+                        src={block.value}
+                        srcSet={block.imageSrcSet}
+                        sizes="(min-width: 640px) 240px, 180px"
+                        width={block.imageWidth}
+                        height={block.imageHeight}
+                        alt={block.imageAlt}
+                        className="mb-5 block h-auto w-[180px] sm:w-[240px]"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    );
+                  case "mainProducts":
+                    return (
+                      <section
+                        key={i}
+                        aria-label={block.value}
+                        className="my-8 max-w-[760px]"
+                      >
+                        <h4 className="mb-4 text-lg font-bold text-[#001f4d]">
+                          {block.value}
+                        </h4>
+                        <ul className="grid grid-cols-2 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-3">
+                          {relatedBlades.map(blade => (
+                            <li key={blade.id} className="min-w-0 bg-white">
+                              <Link href={blade.link} asChild>
+                                <a className="group flex h-full flex-col p-3 text-[#001f4d] focus-visible:outline-2 focus-visible:-outline-offset-2 sm:p-4">
+                                  <img
+                                    src={blade.image}
+                                    srcSet={getWebpImageSrcSet(blade.image, blade.imageDimensions)}
+                                    sizes="auto, (min-width: 1024px) 220px, (min-width: 640px) 30vw, 45vw"
+                                    width={blade.imageDimensions?.width}
+                                    height={blade.imageDimensions?.height}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="aspect-[4/3] h-auto w-full object-contain"
+                                  />
+                                  <span className="mt-3 text-base font-semibold leading-snug group-hover:underline">
+                                    {blade.name}
+                                  </span>
+                                </a>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
                   case "list": {
                     const List = block.ordered ? "ol" : "ul";
                     return (
@@ -836,7 +889,7 @@ export default function NewsDetail() {
         {/* ══════════════════════════════════════════════════════════════════
             Referenced tooling
         ══════════════════════════════════════════════════════════════════ */}
-        {relatedBlades.length > 0 && (
+        {relatedBlades.length > 0 && !article.content.some(block => block.type === "mainProducts") && (
           <section className="site-section bg-[#f4f6f8] py-16">
             <CompatibleTooling
               blades={relatedBlades}

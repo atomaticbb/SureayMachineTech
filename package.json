@@ -41,7 +41,8 @@
     "test:seo": "tsx scripts/verify-seo-build.ts",
     "test:routing": "tsx scripts/verify-release-routing.ts",
     "test:catalog": "vitest run client/src/data/product-seo.test.ts client/src/data/blades.test.ts client/src/data/catalog-restoration.test.ts client/src/data/blade-categories.test.ts client/src/data/locales/cold-saw-retirement.test.ts client/src/data/locales/catalog-migration.test.ts scripts/catalog/catalog.test.ts",
-    "test:release": "pnpm type-check && pnpm test:catalog && pnpm test:build && pnpm test:e2e && pnpm test:seo && pnpm test:routing"
+    "test:blade-guide": "tsx scripts/qa/industrial-blade-guide.mjs",
+    "test:release": "pnpm type-check && pnpm test:catalog && pnpm test:build && pnpm test:e2e && pnpm test:seo && pnpm test:routing && pnpm test:blade-guide"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

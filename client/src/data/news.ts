@@ -3,6 +3,7 @@
  * Single source of truth for all news/dispatch articles.
  */
 
+import { industrialBladeManufacturersArticle } from "./industrialBladeManufacturersArticle";
 import { mixerLinerMaterialArticle } from "./mixerLinerMaterialArticle";
 import { sicomaPolandShipmentArticle } from "./sicomaPolandShipmentArticle";
 
@@ -20,6 +21,9 @@ export interface NewsContent {
     | "gallery"
     | "stats"
     | "cta"
+    | "brandLogo"
+    | "mainProducts"
+    | "divider"
     | "list";
   value: string;
   id?: string;
@@ -139,6 +143,7 @@ function sortDispatchesByDate(
 // ── Data ──────────────────────────────────────────────────────────────────────
 
 export const ALL_DISPATCHES: DispatchArticle[] = [
+  industrialBladeManufacturersArticle,
   sicomaPolandShipmentArticle,
   mixerLinerMaterialArticle,
   {
@@ -8335,6 +8340,7 @@ export const ALL_DISPATCHES: DispatchArticle[] = [
 export const SORTED_DISPATCHES = sortDispatchesByDate(ALL_DISPATCHES);
 
 const DISPATCH_AUTHOR_BY_ID: Record<string, DispatchAuthor> = {
+  [industrialBladeManufacturersArticle.id]: "Eric",
   [sicomaPolandShipmentArticle.id]: "lynn",
   "concrete-mixer-liner-material-ni-hard-vs-high-chrome":
     "Sureay Machinery Technology",
