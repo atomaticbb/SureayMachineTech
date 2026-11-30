@@ -1,26 +1,32 @@
 /**
  * gtag.ts — Typed GA4 helper
  * Wraps `window.gtag` so all call sites are type-safe and tree-shakeable.
- * Replace G-XXXXXXXXXX with your real Measurement ID.
  */
 
 export const GA_MEASUREMENT_ID = "G-NDTDXJNB51";
 
 declare global {
   interface Window {
-    gtag: (
+    sureayAnalyticsEnabled?: boolean;
+    gtag?: (
       command: "config" | "event" | "js" | "set" | "consent",
       targetId: string | Date,
       params?: Record<string, unknown>
     ) => void;
-    dataLayer: unknown[];
+    dataLayer?: unknown[];
+  }
+}
+
+/** The synchronous head bootstrap opts in only on the production site. */
+export function getAnalyticsTag() {
+  if (typeof window !== "undefined" && window.sureayAnalyticsEnabled) {
+    return window.gtag;
   }
 }
 
 /** Fire a GA4 page_view manually (used by usePageTracking). */
 export function pageview(url: string, title?: string): void {
-  if (typeof window === "undefined" || !window.gtag) return;
-  window.gtag("event", "page_view", {
+  getAnalyticsTag()?.("event", "page_view", {
     page_location: url,
     page_title: title ?? document.title,
     send_to: GA_MEASUREMENT_ID,
@@ -32,8 +38,7 @@ export function gtagEvent(
   eventName: string,
   params?: Record<string, unknown>
 ): void {
-  if (typeof window === "undefined" || !window.gtag) return;
-  window.gtag("event", eventName, params);
+  getAnalyticsTag()?.("event", eventName, params);
 }
 
 /**
@@ -59,16 +64,17 @@ export function trackLead(
   user: { email?: string; phone?: string },
   params?: Record<string, unknown>
 ): void {
-  if (typeof window === "undefined" || !window.gtag) return;
+  const gtag = getAnalyticsTag();
+  if (!gtag) return;
 
   const email = user.email?.trim().toLowerCase();
   const phoneNumber = toE164(user.phone);
   if (localStorage.getItem("sureay_cookie_v2") === "granted" && (email || phoneNumber)) {
-    window.gtag("set", "user_data", {
+    gtag("set", "user_data", {
       ...(email ? { email } : {}),
       ...(phoneNumber ? { phone_number: phoneNumber } : {}),
     });
   }
-  window.gtag("event", "generate_lead", params);
-  window.gtag("set", "user_data", {});
+  gtag("event", "generate_lead", params);
+  gtag("set", "user_data", {});
 }

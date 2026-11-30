@@ -17,15 +17,14 @@
 
 import { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { pageview } from "@/lib/gtag";
+import { getAnalyticsTag, pageview } from "@/lib/gtag";
 import { useTranslation } from "@/lib/useTranslation";
 
 const STORAGE_KEY = "sureay_cookie_v2";
 
 /** Update all four Consent Mode v2 signals at once. */
 function updateAllConsent(value: "granted" | "denied"): void {
-  if (typeof window === "undefined" || !window.gtag) return;
-  window.gtag("consent", "update", {
+  getAnalyticsTag()?.("consent", "update", {
     analytics_storage: value,
     ad_storage: value,
     ad_user_data: value,
@@ -101,7 +100,7 @@ export default function CookieConsent() {
   function handleEssentialOnly() {
     localStorage.setItem(STORAGE_KEY, "denied");
     updateAllConsent("denied");
-    window.gtag?.("set", "user_data", {});
+    getAnalyticsTag()?.("set", "user_data", {});
     closeBanner();
   }
 

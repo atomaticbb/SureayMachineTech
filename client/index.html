@@ -17,65 +17,72 @@
          prerendered route, so a static tag here would preload on every page. -->
     <!-- Google Analytics 4 - Consent Mode v2 -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-      gtag("js", new Date());
+      if (
+        "%SUREAY_PRODUCTION_BUILD%" === "true" &&
+        window.location.hostname === "sureay.com" &&
+        !window.sureayAnalyticsEnabled
+      ) {
+        window.sureayAnalyticsEnabled = true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () {
+          window.dataLayer.push(arguments);
+        };
+        window.gtag("js", new Date());
 
-      // -- Step 1: Privacy by default - all signals denied --------------------------------
-      // wait_for_update: 500 gives the async /api/region geo-check time to
-      // call gtag('consent','update') before GA4 commits to the denied state.
-      // Non-GDPR visitors get auto-granted within ~100-200 ms so their first
-      // page_view is counted with full consent.
-      gtag("consent", "default", {
-        analytics_storage: "denied",
-        ad_storage: "denied",
-        ad_user_data: "denied",
-        ad_personalization: "denied",
-        wait_for_update: 500,
-      });
+        // -- Step 1: Privacy by default - all signals denied --------------------------------
+        // wait_for_update: 500 gives the async /api/region geo-check time to
+        // call gtag('consent','update') before GA4 commits to the denied state.
+        // Non-GDPR visitors get auto-granted within ~100-200 ms so their first
+        // page_view is counted with full consent.
+        window.gtag("consent", "default", {
+          analytics_storage: "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          wait_for_update: 500,
+        });
 
-      // -- Step 2: Restore granted consent from a previous visit ----------------------
-      // Runs before React mounts so the very first page_view is tracked correctly.
-      if (localStorage.getItem("sureay_cookie_v2") === "granted") {
-        gtag("consent", "update", {
-          analytics_storage: "granted",
-          ad_storage: "granted",
-          ad_user_data: "granted",
-          ad_personalization: "granted",
+        // -- Step 2: Restore granted consent from a previous visit ----------------------
+        // Runs before React mounts so the very first page_view is tracked correctly.
+        if (localStorage.getItem("sureay_cookie_v2") === "granted") {
+          window.gtag("consent", "update", {
+            analytics_storage: "granted",
+            ad_storage: "granted",
+            ad_user_data: "granted",
+            ad_personalization: "granted",
+          });
+        }
+
+        window.gtag("config", "G-NDTDXJNB51", { send_page_view: false });
+        window.gtag("config", "AW-18173346329");
+
+        // Load analytics after critical rendering: either post-load idle window,
+        // or first user interaction (whichever comes first).
+        let gaLoaded = false;
+        const loadGa = () => {
+          if (gaLoaded) return;
+          gaLoaded = true;
+          const script = document.createElement("script");
+          script.async = true;
+          script.src = "https://www.googletagmanager.com/gtag/js?id=G-NDTDXJNB51";
+          document.head.appendChild(script);
+        };
+
+        window.addEventListener(
+          "load",
+          () => {
+            window.setTimeout(loadGa, 2500);
+          },
+          { once: true }
+        );
+
+        ["pointerdown", "keydown", "scroll", "touchstart"].forEach((evt) => {
+          window.addEventListener(evt, loadGa, {
+            once: true,
+            passive: true,
+          });
         });
       }
-
-      gtag("config", "G-NDTDXJNB51", { send_page_view: false });
-      gtag("config", "AW-18173346329");
-
-      // Load analytics after critical rendering: either post-load idle window,
-      // or first user interaction (whichever comes first).
-      let gaLoaded = false;
-      const loadGa = () => {
-        if (gaLoaded) return;
-        gaLoaded = true;
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = "https://www.googletagmanager.com/gtag/js?id=G-NDTDXJNB51";
-        document.head.appendChild(script);
-      };
-
-      window.addEventListener(
-        "load",
-        () => {
-          window.setTimeout(loadGa, 2500);
-        },
-        { once: true }
-      );
-
-      ["pointerdown", "keydown", "scroll", "touchstart"].forEach((evt) => {
-        window.addEventListener(evt, loadGa, {
-          once: true,
-          passive: true,
-        });
-      });
     </script>
 
     <!-- Schema.org JSON-LD for Manufacturing Business -->

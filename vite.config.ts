@@ -3,8 +3,14 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   plugins: [react(), tailwindcss()],
+  define: {
+    "import.meta.env.SUREAY_PRODUCTION_BUILD":
+      command === "build" &&
+      mode === "production" &&
+      process.env.NODE_ENV === "production",
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
@@ -54,4 +60,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
