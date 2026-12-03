@@ -1,0 +1,44 @@
+name: Verify the online staging site
+on:
+  push:
+    branches: [staging-verify-live]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check public response headers
+        env:
+          STAGING_ORIGIN: https://sureay-staging.idolovexq.workers.dev
+        run: |
+          for path in / /contact /products /fr/products /ar/contact /images/home/blade-probe-inspection-360w.webp /catalogs/sureay-complete-product-catalog.pdf /robots.txt /this-page-should-not-exist; do
+            echo "$path"
+            curl --silent --show-error --head --max-time 15 "$STAGING_ORIGIN$path" | grep -Ei '^HTTP/|^content-type:|^x-robots-tag:|^location:|^content-length:'
+          done
+      - name: Verify rendered pages and asset types
+        run: node deploy/staging/verify-site.mjs
+      - name: Check image and PDF signatures
+        env:
+          STAGING_ORIGIN: https://sureay-staging.idolovexq.workers.dev
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          for (const [path, signature] of [
+            ["/images/home/blade-probe-inspection-360w.webp", "RIFF"],
+            ["/catalogs/sureay-complete-product-catalog.pdf", "%PDF-"],
+          ]) {
+            const response = await fetch(new URL(path, process.env.STAGING_ORIGIN), {
+              headers: { Range: "bytes=0-15" }, signal: AbortSignal.timeout(20000)
+            });
+            assert.ok(response.ok, path + " HTTP " + response.status);
+            assert.ok(Buffer.from(await response.arrayBuffer()).subarray(0, signature.length).equals(Buffer.from(signature)), path);
+            console.log("Verified file signature", path);
+          }
+          JS
