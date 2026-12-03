@@ -42,3 +42,5 @@ jobs:
             console.log("Verified file signature", path);
           }
           JS
+      - name: Verify all public sitemap routes, handbooks and the inquiry endpoint
+        run: node deploy/staging/verify-live-sitemap.mjs
