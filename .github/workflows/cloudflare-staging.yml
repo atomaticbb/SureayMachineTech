@@ -1,0 +1,46 @@
+name: Check Cloudflare staging
+on:
+  push:
+    branches: [cloudflare-staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-cloudflare-staging
+  cancel-in-progress: true
+
+jobs:
+  check-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+      - name: Install site dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build and verify prerendered pages
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: |
+          pnpm run build:staging
+          pnpm run test:build
+      - name: Check the staging Worker and its assets
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npx --yes wrangler@4.170.0 deploy --dry-run
+          npx --yes wrangler@4.170.0 dev --local --ip 127.0.0.1 --port 8787 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          if ! curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8787/robots.txt; then
+            cat "$RUNNER_TEMP/wrangler.log"
+            exit 1
+          fi
+          node deploy/staging/verify-site.mjs http://127.0.0.1:8787
