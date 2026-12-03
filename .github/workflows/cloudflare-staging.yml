@@ -24,7 +24,7 @@ jobs:
       - name: Install site dependencies
         run: |
           corepack enable
-          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm install --frozen-lockfile
       - name: Build and verify prerendered pages
         run: pnpm run build:cloudflare
       - name: Check the staging Worker and its assets
@@ -49,5 +49,4 @@ jobs:
             echo "No staging deployment key configured. Deployment is managed in Cloudflare Workers Builds."
             exit 0
           fi
-          npx --yes wrangler@4.170.0 deploy --config wrangler.jsonc --name sureay-staging
-          node deploy/staging/verify-site.mjs
+          npm run deploy:staging
