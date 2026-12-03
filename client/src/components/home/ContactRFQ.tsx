@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import Link from "@/components/common/SiteLink";
 import InquiryForm from "@/components/common/InquiryForm";
-import type { ContactSubmissionResponse } from "@shared/types";
+import { createInquirySubmission } from "@/api/contact";
 import { useTranslation } from "@/lib/useTranslation";
 import { gtagEvent, trackLead } from "@/lib/gtag";
 
@@ -30,12 +30,11 @@ export default function ContactRFQ({
   hideIntro?: boolean;
 } = {}) {
   const { t, lang } = useTranslation();
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<"accepted" | "queued" | "saved" | null>(null);
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
+  const [submitInquiry] = useState(createInquirySubmission);
   const [error, setError] = useState("");
-  const [submitNotice, setSubmitNotice] = useState("");
-  const [emailNoticeOnly, setEmailNoticeOnly] = useState(false);
   const [attachment, setAttachment] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -89,43 +88,16 @@ export default function ContactRFQ({
     submittingRef.current = true;
     setLoading(true);
     setError("");
-    setSubmitNotice("");
-    setEmailNoticeOnly(false);
 
     const raw = new FormData(e.currentTarget);
     const requirements = raw.get("message") as string;
     const email = raw.get("email") as string;
 
-    // Build multipart payload — lets the browser set Content-Type + boundary
-    const fd = new FormData();
-    fd.append("email", email);
-    const productPrefix = productName ? `[Product: ${productName}] ` : "";
-    fd.append("message", `${productPrefix}${requirements}`);
-    if (attachment) fd.append("attachment", attachment, attachment.name);
-
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        body: fd,
-        // Do NOT set Content-Type — browser must set it with the multipart boundary
-      });
-
-      const json = (await res
-        .json()
-        .catch(() => ({}))) as ContactSubmissionResponse;
-
-      if (!res.ok) {
-        throw new Error(json.message || "Submission failed. Please try again.");
-      }
-
-      const emailSent = json.data?.emailSent ?? true;
-      setSubmitNotice(
-        json.message ||
-          (emailSent
-            ? t("contact.form.success.body")
-            : t("contact.form.savedOnly.body"))
+      const result = await submitInquiry(
+        { email, message: requirements, productName },
+        attachment
       );
-      setEmailNoticeOnly(!emailSent);
       trackLead(
         { email },
         {
@@ -134,11 +106,13 @@ export default function ContactRFQ({
           ...(productName ? { product_name: productName } : {}),
         }
       );
-      setSubmitted(true);
+      setSubmitted(
+        result.data?.deliveryStatus ?? (result.data?.emailSent === false ? "saved" : "accepted")
+      );
       setAttachment(null);
     } catch (err) {
       setError(
-        err instanceof Error
+        err instanceof Error && err.message
           ? err.message
           : "Submission failed. Please try again."
       );
@@ -323,7 +297,7 @@ export default function ContactRFQ({
               />
             ) : submitted ? (
               /* ── Success state ─────────────────────────────────────── */
-              <div className="flex-1 flex flex-col items-center justify-center gap-5 py-10 text-center">
+              <div role="status" className="flex-1 flex flex-col items-center justify-center gap-5 py-10 text-center">
                 <div className="w-14 h-14 bg-[#003366] flex items-center justify-center flex-shrink-0">
                   <svg
                     className="w-7 h-7 text-white"
@@ -341,19 +315,23 @@ export default function ContactRFQ({
                 </div>
                 <div>
                   <p className="font-black text-[14px] text-[#003366]  tracking-[0.25em] mb-2">
-                    {emailNoticeOnly
+                    {submitted !== "accepted"
                       ? t("contact.form.savedOnly.eyebrow")
                       : t("contact.form.success.eyebrow")}
                   </p>
                   <p className="font-black text-2xl text-[#001f4d]  tracking-tight leading-tight mb-3">
-                    {emailNoticeOnly
+                    {submitted === "saved"
                       ? t("contact.form.savedOnly.title")
                       : t("contact.form.success.title")}
                   </p>
-                  <p className="text-description text-muted-foreground leading-relaxed max-w-xs mx-auto">
-                    {submitNotice || t("contact.form.success.body")}
-                  </p>
-                  {emailNoticeOnly && (
+                  {submitted !== "queued" && (
+                    <p className="text-description text-muted-foreground leading-relaxed max-w-xs mx-auto">
+                      {submitted === "saved"
+                        ? t("contact.form.savedOnly.body")
+                        : t("contact.form.success.body")}
+                    </p>
+                  )}
+                  {submitted === "saved" && (
                     <p className="text-xs text-[#003366] leading-relaxed max-w-xs mx-auto mt-3 font-semibold">
                       {t("contact.form.savedOnly.urgent")}
                     </p>
@@ -369,6 +347,7 @@ export default function ContactRFQ({
               /* ── Form ──────────────────────────────────────────────── */
               <form
                 onSubmit={handleSubmit}
+                aria-busy={loading}
                 className="flex-1 flex flex-col gap-4"
               >
                 {productName && (
@@ -403,6 +382,7 @@ export default function ContactRFQ({
                     id="rfq-message"
                     rows={4}
                     name="message"
+                    maxLength={1000}
                     placeholder={
                       messagePlaceholder ?? t("contact.form.messagePlaceholder")
                     }

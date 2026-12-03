@@ -42,6 +42,11 @@ jobs:
             exit 1
           fi
           node deploy/staging/verify-site.mjs http://127.0.0.1:8787
+      - name: Exercise inquiry persistence, email recovery and admin workflows
+        run: |
+          pnpm exec vitest run client/src/api/contact.test.ts
+          node --test deploy/staging/delivery.test.mjs
+          npx --yes --package=wrangler@4.170.0 -c 'node deploy/staging/verify-business-local.mjs'
       - name: Publish and check the live staging site
         if: env.HAS_STAGING_DEPLOY_KEY == 'true'
         env:

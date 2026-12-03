@@ -56,6 +56,17 @@ interface FollowUp {
   createdAt: string;
 }
 
+interface Delivery {
+  kind: "sales" | "receipt";
+  state: "pending" | "sending" | "accepted" | "failed";
+  canRetry: boolean;
+  needsReview?: boolean;
+}
+
+const deliveryLabels = {
+  pending: "待发送", sending: "发送中", accepted: "邮件服务已接收", failed: "发送未确认",
+};
+
 interface Contact {
   id: string;
   name: string;
@@ -66,6 +77,9 @@ interface Contact {
   inquiryType?: string;
   attachmentName?: string;
   attachmentSize?: number;
+  attachmentRecoverable?: boolean;
+  deliveries?: Delivery[];
+  productName?: string;
   status: ContactStatus;
   createdAt: string;
   updatedAt: string;
@@ -136,7 +150,8 @@ function exportToCSV(contacts: Contact[]) {
 
   const esc = (v: string | undefined | null): string => {
     if (v == null || v === "") return '""';
-    return `"${String(v).replace(/"/g, '""')}"`;
+    const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(v) ? "'" + v : v;
+    return `"${safe.replace(/"/g, '""')}"`;
   };
 
   const headers = [
@@ -200,7 +215,7 @@ const ContactRow = memo(function ContactRow({
       {/* Row 1: name + status */}
       <div className="flex items-center justify-between gap-2 mb-0.5">
         <span className="font-bold text-sm truncate leading-tight">
-          {contact.name}
+          {contact.name || contact.email}
         </span>
         <span
           className={cn(
@@ -318,9 +333,11 @@ function DetailView({
   onBack,
   onStatusChange,
   onFollowUpAdded,
+  refreshContact,
 }: {
   contact: Contact;
   onBack: () => void;
+  refreshContact: (id: string) => Promise<void>;
   onStatusChange: (id: string, status: string) => Promise<void>;
   onFollowUpAdded: (
     id: string,
@@ -333,6 +350,29 @@ function DetailView({
   const [fuType, setFuType] = useState<FollowUpType>("Internal");
   const [fuStatus, setFuStatus] = useState<string>("—");
   const [submitting, setSubmitting] = useState(false);
+
+  const [mailAction, setMailAction] = useState<Delivery["kind"] | "refresh" | null>(null);
+
+  async function updateMail(kind?: Delivery["kind"]) {
+    setMailAction(kind ?? "refresh");
+    try {
+      if (kind) {
+        const response = await fetch(
+          `/api/admin/contacts/${encodeURIComponent(contact.id)}/deliveries/${kind}/retry`,
+          { method: "POST", credentials: "include" }
+        );
+        const result = await response.json();
+        if (result.success) toast.success("邮件服务已接收");
+        else if (response.status === 202) toast.info("邮件正在发送");
+        else toast.error(result.message ?? "补发失败");
+      }
+      await refreshContact(contact.id);
+    } catch {
+      toast.error("未能确认邮件状态，请刷新后查看");
+    } finally {
+      setMailAction(null);
+    }
+  }
 
   // Reset form when contact changes
   useEffect(() => {
@@ -382,7 +422,7 @@ function DetailView({
             </button>
             <div className="min-w-0">
               <h2 className="text-xl font-black tracking-tight truncate leading-tight">
-                {contact.name}
+                {contact.name || contact.email}
               </h2>
               {contact.company && (
                 <p className="text-sm text-primary-foreground/70 font-mono mt-0.5 truncate">
@@ -456,6 +496,7 @@ function DetailView({
             <p className="text-[12px] font-black tracking-[0.25em] text-muted-foreground  mb-3">
               询盘内容
             </p>
+            {contact.productName && <p className="mb-2 text-sm">产品：{contact.productName}</p>}
             <div className="border-l-4 border-primary bg-muted/30 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
               {contact.message}
             </div>
@@ -482,9 +523,14 @@ function DetailView({
                       {contact.attachmentSize ? " · " : ""}
                       {contact.attachmentName.split(".").pop()?.toUpperCase()}
                     </p>
-                    <p className="text-[12px] text-muted-foreground mt-1.5 leading-snug">
-                      已通过邮件发送 · 不存储于服务器
-                    </p>
+                    {contact.attachmentRecoverable ? (
+                      <a className="inline-flex items-center gap-1 mt-2 text-sm underline"
+                        href={`/api/admin/contacts/${encodeURIComponent(contact.id)}/attachment`} download>
+                        <Download className="h-4 w-4" /> 下载原附件
+                      </a>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-1.5">仅有附件记录，可查看对应邮件。</p>
+                    )}
                   </div>
                 </div>
               </section>
@@ -492,6 +538,27 @@ function DetailView({
           )}
 
           <Separator />
+
+          {Boolean(contact.deliveries?.length) && (
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-bold">邮件发送记录</h3>
+                <Button variant="ghost" size="sm" disabled={mailAction !== null} onClick={() => updateMail()}>
+                  刷新状态
+                </Button>
+              </div>
+              {contact.deliveries?.map(delivery => (
+                <div key={delivery.kind} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span>{delivery.kind === "sales" ? "销售通知" : "客户回执"} · {delivery.needsReview ? "需核对邮件服务商投递记录" : deliveryLabels[delivery.state]}</span>
+                  {delivery.canRetry && (
+                    <Button variant="outline" size="sm" disabled={mailAction !== null} onClick={() => updateMail(delivery.kind)}>
+                      {mailAction === delivery.kind ? "正在发送…" : "补发这封邮件"}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
 
           {/* ── 跟进时间轴（最新在上）── */}
           <section>
@@ -792,6 +859,13 @@ export default function Admin() {
     []
   );
 
+  const refreshContact = useCallback(async (id: string) => {
+    const response = await fetch(`/api/admin/contacts/${encodeURIComponent(id)}`, { credentials: "include" });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error("无法更新询盘");
+    setContacts(previous => previous.map(contact => contact.id === id ? result.data : contact));
+  }, []);
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     setLocation("/admin/login");
@@ -1047,6 +1121,7 @@ export default function Admin() {
                     onBack={() => setSelectedId(null)}
                     onStatusChange={handleStatusChange}
                     onFollowUpAdded={handleFollowUpAdded}
+                    refreshContact={refreshContact}
                   />
                 ) : (
                   <DetailEmpty />

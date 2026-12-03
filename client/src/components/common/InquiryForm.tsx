@@ -3,6 +3,7 @@ import { Check, Paperclip, Upload } from "lucide-react";
 import type { ContactSubmissionResponse } from "@shared/types";
 import { ContactFormSchema } from "@shared/validators/contact";
 import { trackLead } from "@/lib/gtag";
+import { createInquirySubmission } from "@/api/contact";
 
 const ACCEPTED_EXTENSIONS = [
   "pdf",
@@ -40,6 +41,7 @@ const FIELDS = [
     type: "email",
     autoComplete: "email",
     required: true,
+    maxLength: 254,
   },
   {
     name: "phone",
@@ -47,6 +49,7 @@ const FIELDS = [
     type: "tel",
     autoComplete: "tel",
     required: false,
+    maxLength: 100,
   },
   {
     name: "company",
@@ -72,6 +75,7 @@ export default function InquiryForm({
   eventCategory = "homepage_rfq",
 }: InquiryFormProps) {
   const id = useId();
+  const [submitInquiry] = useState(createInquirySubmission);
   const fileInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
   const [loading, setLoading] = useState(false);
@@ -128,18 +132,8 @@ export default function InquiryForm({
     setLoading(true);
     setError("");
     setInvalidField("");
-    const body = new FormData();
-    Object.entries(values).forEach(([key, value]) => body.append(key, value));
-    if (attachment) body.append("attachment", attachment, attachment.name);
-
     try {
-      const response = await fetch("/api/contact", { method: "POST", body });
-      const data = (await response.json()) as ContactSubmissionResponse;
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "We couldn't send your inquiry. Please try again."
-        );
-      }
+      const data = await submitInquiry(values, attachment);
       setResult(data);
       setAttachment(null);
       trackLead(
@@ -152,7 +146,7 @@ export default function InquiryForm({
       );
     } catch (cause) {
       setError(
-        cause instanceof Error
+        cause instanceof Error && cause.message
           ? cause.message
           : "We couldn't send your inquiry. Please try again."
       );
@@ -163,7 +157,8 @@ export default function InquiryForm({
   }
 
   if (result) {
-    const emailSent = result.data?.emailSent !== false;
+    const savedOnly =
+      result.data?.emailSent === false && result.data.deliveryStatus !== "queued";
     return (
       <div
         role="status"
@@ -174,9 +169,10 @@ export default function InquiryForm({
           Thank you for your inquiry.
         </h3>
         <p className="max-w-prose text-description leading-relaxed text-slate-600">
-          {emailSent
-            ? "Our team will review your requirements and get back to you."
-            : "Your inquiry has been saved. If it is urgent, please email lynn@sureay.com or contact us on WhatsApp."}
+          {result.data?.deliveryStatus === "queued" && "Your inquiry has been saved. "}
+          {savedOnly
+            ? "Your inquiry has been saved. If it is urgent, please email lynn@sureay.com or contact us on WhatsApp."
+            : "Our team will review your requirements and get back to you."}
         </p>
       </div>
     );
@@ -216,7 +212,7 @@ export default function InquiryForm({
               type={field.type}
               autoComplete={field.autoComplete}
               required={field.required}
-              maxLength={"maxLength" in field ? field.maxLength : undefined}
+              maxLength={field.maxLength}
               aria-invalid={invalidField === field.name || undefined}
               aria-describedby={
                 invalidField === field.name ? `${id}-error` : undefined

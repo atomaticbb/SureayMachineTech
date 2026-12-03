@@ -1,3 +1,6 @@
+import { adminRouter } from "./admin.mjs";
+import { handleCatalogDownload } from "./catalog.mjs";
+import { continueDeliveries } from "./delivery.mjs";
 import {
   appendRedirectQuery,
   getCategoryRedirect,
@@ -6,6 +9,11 @@ import {
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const MAX_FORM_BYTES = MAX_FILE_BYTES + 64 * 1024;
+const MAX_JSON_BYTES = 50 * 1024;
+const FIELD_LIMITS = {
+  name: 50, firstName: 50, lastName: 50, email: 254, phone: 100,
+  company: 100, message: 1000, inquiryType: 200, productName: 200,
+};
 // Each encoded D1 value fits below the per-row limit. A multiple of three
 // lets the individual base64 strings be joined into one mail attachment.
 const CHUNK_BYTES = 384 * 1024;
@@ -24,36 +32,47 @@ function errorResponse(message, status) {
 
 async function readForm(request) {
   const contentType = request.headers.get("Content-Type") || "";
-  if (!/^multipart\/form-data\s*;/i.test(contentType)) {
-    throw new FormError("Submit a multipart form.", 415);
+  const type = contentType.split(";", 1)[0].trim().toLowerCase();
+  const isJson = type === "application/json";
+  if (!isJson && type !== "multipart/form-data") {
+    throw new FormError("Submit multipart form data or a JSON object.", 415);
   }
-  if (Number(request.headers.get("Content-Length")) > MAX_FORM_BYTES) {
-    throw new FormError("Attachment exceeds the upload limit.", 413);
+  const maxBytes = isJson ? MAX_JSON_BYTES : MAX_FORM_BYTES;
+  if (Number(request.headers.get("Content-Length")) > maxBytes) {
+    throw new FormError("Request exceeds the upload limit.", 413);
   }
   if (!request.body) throw new FormError("Missing form data.");
   let size = 0;
   const limited = request.body.pipeThrough(new TransformStream({
     transform(chunk, controller) {
       size += chunk.byteLength;
-      if (size > MAX_FORM_BYTES) throw new Error("Form too large");
+      if (size > maxBytes) throw new Error("Form too large");
       controller.enqueue(chunk);
     },
   }));
+  const body = new Response(limited, { headers: { "Content-Type": contentType } });
+  let data;
   try {
-    return await new Response(limited, { headers: { "Content-Type": contentType } }).formData();
+    if (!isJson) return await body.formData();
+    data = await body.json();
   } catch {
-    if (size > MAX_FORM_BYTES) throw new FormError("Attachment exceeds the upload limit.", 413);
-    throw new FormError("Invalid multipart form.");
+    if (size > maxBytes) throw new FormError("Request exceeds the upload limit.", 413);
+    throw new FormError(isJson ? "Invalid JSON." : "Invalid multipart form.");
   }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new FormError("Submit a JSON object.");
+  if (Object.hasOwn(data, "attachment")) throw new FormError("Use multipart form data for an attachment.");
+  const form = new FormData();
+  for (const name of Object.keys(FIELD_LIMITS)) {
+    if (!Object.hasOwn(data, name)) continue;
+    if (typeof data[name] !== "string") throw new FormError(`Invalid ${name}.`);
+    form.set(name, data[name]);
+  }
+  return form;
 }
 
 function contactFields(form) {
-  const limits = {
-    name: 50, firstName: 50, lastName: 50, email: 254, phone: 100,
-    company: 100, message: 1000, inquiryType: 200, productName: 200,
-  };
   const fields = {};
-  for (const [name, max] of Object.entries(limits)) {
+  for (const [name, max] of Object.entries(FIELD_LIMITS)) {
     const [value = "", ...extra] = form.getAll(name);
     if (extra.length || typeof value !== "string" || value.trim().length > max) {
       throw new FormError(`Invalid ${name}.`);
@@ -149,44 +168,7 @@ async function storeInquiry(db, key, fields, file) {
   }
 }
 
-async function deliver(env, id, kind, mailbox, fields, file) {
-  if (!env.RESEND_API_KEY || !env.INQUIRY_FROM) return false;
-  const db = env.INQUIRY_DB;
-  // Use the same provider idempotency key for retries, within its 24-hour lifetime.
-  const claim = await db.prepare(
-    "UPDATE staging_deliveries SET state='sending', first_attempt_at=coalesce(first_attempt_at,unixepoch()), attempted_at=unixepoch() WHERE inquiry_id=? AND kind=? AND state<>'accepted' AND (state<>'sending' OR attempted_at<unixepoch()-300) AND (first_attempt_at IS NULL OR first_attempt_at>unixepoch()-82800)"
-  ).bind(id, kind).run();
-  if (!claim.meta.changes) {
-    const state = await db.prepare("SELECT state FROM staging_deliveries WHERE inquiry_id=? AND kind=?").bind(id, kind).first("state");
-    return state === "accepted";
-  }
-  const sales = kind === "sales";
-  const message = {
-    from: env.INQUIRY_FROM,
-    to: [mailbox],
-    subject: `[Sureay staging] ${sales ? "New inquiry" : "Inquiry received"} ${id}`,
-    text: sales
-      ? Object.entries(fields).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join("\n")
-      : `We received your test inquiry. Reference: ${id}`,
-  };
-  if (sales && file) message.attachments = [{ filename: file.name, content: file.chunks.join("") }];
-  let providerId = null;
-  try {
-    const result = await fetch("https://api.resend.com/emails", {
-      method: "POST", redirect: "manual", signal: AbortSignal.timeout(15000),
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `${id}/${kind}` },
-      body: JSON.stringify(message),
-    });
-    if (result.ok) providerId = (await result.json()).id || null;
-  } catch {
-    // A lost acknowledgement can be retried with the original provider key.
-  }
-  await db.prepare("UPDATE staging_deliveries SET state=?,provider_id=? WHERE inquiry_id=? AND kind=? AND state='sending'")
-    .bind(providerId ? "accepted" : "failed", providerId, id, kind).run();
-  return Boolean(providerId);
-}
-
-async function contact(request, env) {
+async function contact(request, env, ctx) {
   const mailbox = (env.INQUIRY_SALES_RECIPIENTS || "").trim().toLowerCase();
   if (!env.INQUIRY_DB || !env.INQUIRY_RATE_LIMIT || !MAILBOX.test(mailbox)) {
     return errorResponse("Staging inquiry configuration is incomplete.", 503);
@@ -205,15 +187,16 @@ async function contact(request, env) {
   }
   const file = await attachment(form);
   const { id, created } = await storeInquiry(env.INQUIRY_DB, key, fields, file);
-  const [sales] = await Promise.allSettled([
-    deliver(env, id, "sales", mailbox, fields, file),
-    deliver(env, id, "receipt", mailbox, fields, null),
-  ]);
-  const emailSent = sales.status === "fulfilled" && sales.value;
+  // A completed D1 batch owns the inquiry, attachment and independent mail jobs.
+  // An existing idempotency key can return acceptance that was already persisted.
+  const emailSent = !created && await env.INQUIRY_DB.prepare(
+    "SELECT state FROM staging_deliveries WHERE inquiry_id=? AND kind='sales'"
+  ).bind(id).first("state") === "accepted";
+  ctx.waitUntil(continueDeliveries(env, id, created ? file : undefined));
   return Response.json({
     success: true,
-    message: emailSent ? "Inquiry saved and sales notification accepted." : "Inquiry saved. Sales email delivery is pending.",
-    data: { contactId: id, emailSent },
+    message: emailSent ? "Inquiry saved and sales notification accepted." : "Inquiry saved. Sales notification is pending.",
+    data: { contactId: id, emailSent, deliveryStatus: emailSent ? "accepted" : "queued" },
   }, { status: created ? 201 : 200 });
 }
 
@@ -258,12 +241,16 @@ async function publicPage(request, assets) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     let response;
     try {
       if (pathname === "/api/contact") {
-        response = request.method === "POST" ? await contact(request, env) : errorResponse("Use POST.", 405);
+        response = request.method === "POST" ? await contact(request, env, ctx) : errorResponse("Use POST.", 405);
+      } else if (pathname === "/api/catalog-download") {
+        response = await handleCatalogDownload(request, env, ctx);
+      } else if (pathname.startsWith("/api/admin/") || pathname.startsWith("/api/auth/")) {
+        response = await adminRouter(request, env);
       } else if (pathname === "/api/region" && request.method === "GET") {
         response = Response.json({ requiresConsent: true });
       } else if (pathname === "/robots.txt") {
