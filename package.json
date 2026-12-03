@@ -8,6 +8,7 @@
     "dev:server": "tsx watch server/dev.ts",
     "dev:client": "vite --host",
     "build": "tsx scripts/generate-sitemap.ts && vite build && tsx scripts/prerender.ts && tsx scripts/generate-catalogs.ts",
+    "build:cloudflare": "npm ci --prefix deploy/staging/browser --ignore-scripts --no-audit --no-fund && node deploy/staging/browser/build.mjs && pnpm run test:build",
     "build:staging": "tsx scripts/generate-sitemap.ts && vite build --mode staging && node deploy/staging/prepare-assets.mjs && cross-env PRERENDER_LANGS=all tsx scripts/prerender.ts && tsx scripts/generate-catalogs.ts",
     "build:full": "tsx scripts/generate-sitemap.ts && vite build && tsx scripts/prerender.ts && tsx scripts/generate-catalogs.ts && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
     "catalogs": "tsx scripts/generate-catalogs.ts --dev",
