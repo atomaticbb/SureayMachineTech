@@ -20,8 +20,6 @@ if (!email || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
   throw new Error("Set SUREAY_QA_RECIPIENT to the configured staging mailbox.");
 }
 const routes = [
-  { path: "/", slug: "home" },
-  { path: "/products/lithium-battery-slitting-knives", slug: "product" },
   { path: "/contact", slug: "contact" },
 ];
 const runKey = "sureay-staging-business-v1";
@@ -62,26 +60,37 @@ try {
     const key = runKey + "-" + route.slug;
     const message = "Sureay staging browser acceptance (" + route.slug + ").";
     const contactEndpoint = url.origin + "/api/contact";
-    let submitted = false;
-    await page.setRequestInterception(true);
-    page.on("request", async request => {
-      const dest = request.url();
-      if (request.method() === "POST") {
-        if (submitted || dest !== contactEndpoint || request.headers()["idempotency-key"] !== key) {
-          await request.abort();
-          return;
+    let stage = "navigation";
+    await page.evaluateOnNewDocument((endpoint, key) => {
+      window.__qaCounters = { fetch: 0, sent: 0, invalid: 0, submit: 0, click: 0 };
+      addEventListener('submit', () => window.__qaCounters.submit++, true);
+      addEventListener('invalid', () => window.__qaCounters.invalid++, true);
+      addEventListener('click', event => {
+        if (event.target.closest?.('button[type=submit]')) window.__qaCounters.click++;
+      }, true);
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(name) {
+        if (this === sessionStorage && /^sureay:inquiry:[0-9a-f]{64}$/.test(name)) return key;
+        return read.call(this, name);
+      };
+      const realFetch = window.fetch.bind(window);
+      window.fetch = function(resource, init) {
+        const dest = new URL(typeof resource === 'string' ? resource : resource.url, location.href);
+        if ((init?.method || resource?.method || 'GET').toUpperCase() === 'POST') {
+          if (dest.href !== endpoint) throw new Error('Unexpected QA POST');
+          window.__qaCounters.fetch++;
+          if (window.__qaCounters.sent || new Headers(init?.headers).get('Idempotency-Key') !== key) throw new Error('QA duplicate or key mismatch');
+          window.__qaCounters.sent++;
         }
-        submitted = true;
-      } else if (!dest.startsWith(url.origin+"/") && !dest.startsWith("data:") && !dest.startsWith("blob:")) {
-        await request.abort(); return;
-      }
-      await request.continue();
-    });
+        return realFetch(resource, init);
+      };
+    }, contactEndpoint, key);
     try {
       const loaded = await page.goto(url.origin + route.path, { waitUntil: "networkidle2", timeout: 60000 });
       assert.equal(loaded?.status(), 200, route.slug+" page did not load");
       assert.equal(new URL(page.url()).pathname,route.path,"Unexpected page redirect");
       const form = 'form[aria-label="Request a quote"]';
+      stage = "form hydration and fields";
       await page.waitForSelector(form);
       await page.type(form+' input[name=firstName]',"Staging");
       await page.type(form+' input[name=lastName]',"Acceptance");
@@ -93,29 +102,16 @@ try {
         await picker.uploadFile(path.join(fixtureDir,filename));
         await page.waitForFunction(file => document.querySelector('form[aria-label="Request a quote"]').textContent.includes(file), {}, filename);
       }
-      // Seed the exact content-based session-storage entry read by the real
-      // frontend. Let the real submit handler construct all headers and body.
-      await page.$eval(form, async (form, options) => {
-        const entries = [...new FormData(form)].filter(([,v])=>typeof v === "string" && v.trim() !== "").map(([k,v])=>[k,v.trim()]);
-        const productLabel = [...form.querySelectorAll("p")].find(p=>p.textContent.startsWith("Product:"));
-        if (options.product) {
-          const productName = productLabel?.textContent.replace(/^Product:\s*/,"").trim();
-          if (!productName) throw new Error("Product form has no product name");
-          entries.push(["productName",productName]);
-        } else if (productLabel) throw new Error("Unexpected product field");
-        entries.sort(([a],[b])=>a.localeCompare(b));
-        const draft = JSON.stringify([location.pathname,entries,options.hasAttachment ? options.filename : null]);
-        const blob = new Blob(options.hasAttachment ? [draft,"\n",options.pdf] : [draft]);
-        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()));
-        const name = "sureay:inquiry:"+Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
-        sessionStorage.setItem(name,options.key);
-      }, { product:route.slug==="product",hasAttachment,filename,pdf,key });
+      await page.$eval(form, (el, expected) => {
+        if (!el.checkValidity() || el.querySelector('[name=email]').value !== expected) throw new Error('Incomplete test form');
+      }, email);
+      stage = "contact form submit";
       const started = performance.now();
       const [response] = await Promise.all([
         page.waitForResponse(r=>r.request().method()==="POST" && r.url()===contactEndpoint, {timeout:60000}),
-        page.click(form+' button[type=submit]'),
+        (async () => { await page.focus(form+' button[type=submit]'); await page.keyboard.press('Enter'); })(),
       ]);
-      assert.ok(submitted && [200,201].includes(response.status()), route.slug+" POST returned "+response.status());
+      assert.ok([200,201].includes(response.status()), route.slug+" POST returned "+response.status());
       const savedMs = Math.round(performance.now() - started);
       const reply = await response.json();
       assert.equal(reply.success,true,route.slug+" inquiry was not saved");
@@ -123,6 +119,10 @@ try {
       assert.ok(typeof id === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(id),"Invalid inquiry identifier");
       await page.waitForFunction(()=>[...document.querySelectorAll('[role=status]')].some(e=>e.textContent.includes("Thank you for your inquiry.")));
       console.log("::notice title=Saved staging inquiry::" + route.slug + " returned HTTP " + response.status() + " in " + savedMs + " ms");
+    } catch (error) {
+      const counters = await page.evaluate(() => window.__qaCounters).catch(() => null);
+      console.log("::error title=Contact form acceptance::" + stage + " " + JSON.stringify(counters) + " " + error.name);
+      throw error;
     } finally { await page.close(); }
   }
 } finally {

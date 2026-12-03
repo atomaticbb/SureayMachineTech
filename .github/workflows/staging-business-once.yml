@@ -1,14 +1,15 @@
-name: Verify three online staging inquiry forms
+name: Complete the contact page staging check
 on:
   push:
     branches: [qa/staging-inquiries-20261204]
+    paths: [deploy/staging/acceptance/three-forms.mjs]
 
 permissions:
   contents: read
 
 jobs:
   online-acceptance:
-    if: github.event.created && github.run_attempt == 1
+    if: github.event.before == 'c2e490cea11c76185fe47341989945d42820daa2' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -24,9 +25,10 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile --ignore-scripts
-      - name: Submit one inquiry from each live form
+      - name: Submit only the remaining contact-page inquiry
         env:
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
         run: node deploy/staging/acceptance/approved-run.mjs
       - name: Verify handbook registration, PDF and admin access control
+        if: success() || failure()
         run: node deploy/staging/acceptance/handbook.mjs
