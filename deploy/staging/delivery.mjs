@@ -1,5 +1,6 @@
+import { inquiryMailSettings, inquirySubmitterAllowed, isSender } from "./mail-settings.mjs";
+
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
-const MAILBOX = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
 const LEASE_SECONDS = 300;
 // Resend expires keys after 24 hours. Leave a margin for clock skew and transport.
 const SAFE_REPLAY_SECONDS = 23 * 3600;
@@ -18,10 +19,10 @@ function eligibility(row) {
   }
 }
 
-function configuredRecipient(env, fields) {
-  const mailbox = (env.INQUIRY_SALES_RECIPIENTS || "").trim().toLowerCase();
-  return env.RESEND_API_KEY && env.INQUIRY_FROM && MAILBOX.test(mailbox) &&
-    fields.email?.trim().toLowerCase() === mailbox ? mailbox : null;
+function deliverySettings(env, fields) {
+  if (!env.RESEND_API_KEY || !isSender(env.INQUIRY_FROM)) return null;
+  const settings = inquiryMailSettings(env);
+  return inquirySubmitterAllowed(settings, fields.email) ? settings : null;
 }
 
 export function deliveryNeedsReview(row) {
@@ -29,7 +30,7 @@ export function deliveryNeedsReview(row) {
 }
 
 export function canRetryDelivery(row, env, attachmentRecoverable) {
-  return Boolean(row && !eligibility(row) && configuredRecipient(env, JSON.parse(row.fields_json)) &&
+  return Boolean(row && !eligibility(row) && deliverySettings(env, JSON.parse(row.fields_json)) &&
     (row.kind !== "sales" || !row.attachment_name || attachmentRecoverable));
 }
 
@@ -109,6 +110,42 @@ const deliveryQuery = `SELECT d.kind,d.state,d.attempted_at,d.first_attempt_at,u
   FROM staging_deliveries d JOIN staging_inquiries i ON i.id=d.inquiry_id
   WHERE d.inquiry_id=? AND d.kind=?`;
 
+function inquiryMessage(from, settings, kind, id, fields) {
+  const sales = kind === "sales";
+  if (!settings.production) {
+    // Preserve the payload associated with existing staging idempotency keys.
+    return {
+      from,
+      to: settings.recipients,
+      subject: `[Sureay staging] ${sales ? "New inquiry" : "Inquiry received"} ${id}`,
+      text: sales
+        ? Object.entries(fields).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join("\n")
+        : `We received your test inquiry. Reference: ${id}`,
+    };
+  }
+  if (!sales) {
+    return {
+      from,
+      to: [fields.email],
+      reply_to: settings.replyTo,
+      subject: `Sureay Machinery received your inquiry · ${id}`,
+      text: `Thank you for contacting Sureay Machinery. We received your inquiry and will review your requirements.\n\nReference: ${id}\n\nYou can reply to this email to share more details with our sales team.`,
+    };
+  }
+  const details = [
+    ["Reference", id], ["Name", fields.name], ["Email", fields.email],
+    ["Company", fields.company], ["Phone", fields.phone], ["Inquiry type", fields.inquiryType],
+    ["Product", fields.productName],
+  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`);
+  return {
+    from,
+    to: settings.recipients,
+    reply_to: fields.email,
+    subject: `New website inquiry · Sureay Machinery · ${id}`,
+    text: [...details, "", "Customer message", fields.message].join("\n"),
+  };
+}
+
 async function sendDelivery(env, id, kind, justSavedFile) {
   if (kind !== "sales" && kind !== "receipt") return outcome("unavailable", "Unknown delivery channel.", 400);
   const db = env.INQUIRY_DB;
@@ -118,21 +155,12 @@ async function sendDelivery(env, id, kind, justSavedFile) {
   const skip = eligibility(row);
   if (skip) return skip;
   const fields = JSON.parse(row.fields_json);
-  const mailbox = configuredRecipient(env, fields);
-  if (!mailbox) {
-    return outcome("unavailable", "The staging mail settings or recipient do not allow delivery.", 503);
+  const settings = deliverySettings(env, fields);
+  if (!settings) {
+    return outcome("unavailable", "The mail settings or recipient do not allow delivery.", 503);
   }
-  const sales = kind === "sales";
-  // Preserve the message payload and provider key used by the previous staging version.
-  const message = {
-    from: env.INQUIRY_FROM,
-    to: [mailbox],
-    subject: `[Sureay staging] ${sales ? "New inquiry" : "Inquiry received"} ${id}`,
-    text: sales
-      ? Object.entries(fields).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join("\n")
-      : `We received your test inquiry. Reference: ${id}`,
-  };
-  if (sales && row.attachment_name) {
+  const message = inquiryMessage(env.INQUIRY_FROM, settings, kind, id, fields);
+  if (kind === "sales" && row.attachment_name) {
     try {
       const attachment = justSavedFile?.hash === row.attachment_sha256
         ? { filename: row.attachment_name, content: justSavedFile.chunks.join("") }
@@ -199,6 +227,6 @@ export async function continueDeliveries(env, id, justSavedFile) {
     sendDelivery(env, id, "receipt"),
   ]);
   for (const result of results) {
-    if (result.status === "rejected") console.error("Staging mail attempt interrupted", id);
+    if (result.status === "rejected") console.error("Inquiry mail attempt interrupted", id);
   }
 }

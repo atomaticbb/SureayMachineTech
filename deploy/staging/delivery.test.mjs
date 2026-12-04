@@ -73,6 +73,100 @@ function database(t, file) {
   return fixture;
 }
 
+test("production routes sales and receipts for distinct buyers and replays only the failed message", async t => {
+  const pdf = Buffer.from("%PDF-1.7\n%%EOF");
+  const f = database(t, pdf);
+  const from = "Sureay Machinery <sender@example.invalid>";
+  const sales = ["Sales@example.invalid", "owner@example.invalid"];
+  const replyTo = "support@example.invalid";
+  const env = { ...f.env, INQUIRY_MAIL_MODE: "production", INQUIRY_FROM: from,
+    INQUIRY_SALES_RECIPIENTS: `${sales[0]}, ${sales[1]}, sales@EXAMPLE.INVALID`, INQUIRY_REPLY_TO: replyTo };
+  const buyers = ["Buyer+Parts@example.invalid", "another@example.invalid"];
+  function fields(email) { return { name: "Buyer", email, productName: "Circular knives", message: "Please quote." }; }
+  const second = "second-inquiry";
+  f.db.prepare("UPDATE staging_inquiries SET fields_json=? WHERE id=?").run(JSON.stringify(fields(buyers[0])), id);
+  f.db.prepare("INSERT INTO staging_inquiries(id,submission_key,fingerprint,fields_json) VALUES(?,?,?,?)")
+    .run(second, "second-request", "fixture", JSON.stringify(fields(buyers[1])));
+  f.db.prepare("INSERT INTO staging_deliveries(inquiry_id,kind) VALUES(?,'sales'),(?,'receipt')").run(second, second);
+  const requests = new Map();
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    assert.equal(init.method, "POST");
+    assert.equal(init.headers.Authorization, "Bearer test");
+    const key = init.headers["Idempotency-Key"];
+    if (!requests.has(key)) requests.set(key, []);
+    requests.get(key).push(JSON.parse(init.body));
+    if (key === `${id}/sales` && requests.get(key).length === 1) return new Response(null, { status: 429 });
+    return Response.json({ id: `provider-${key}` });
+  });
+  await continueDeliveries(env, id);
+  await continueDeliveries(env, second);
+  assert.equal((await retryDelivery(env, id, "sales")).status, 200);
+  await continueDeliveries(env, id);
+  await continueDeliveries(env, second);
+  assert.equal(requests.size, 4);
+  assert.deepEqual(requests.get(`${id}/sales`)[0], requests.get(`${id}/sales`)[1]);
+  for (const [index, inquiryId] of [id, second].entries()) {
+    const buyer = buyers[index];
+    const notifications = requests.get(`${inquiryId}/sales`);
+    assert.equal(notifications.length, index === 0 ? 2 : 1);
+    assert.deepEqual(notifications[0], {
+      from, to: sales, reply_to: buyer, subject: `New website inquiry · Sureay Machinery · ${inquiryId}`,
+      text: `Reference: ${inquiryId}\nName: Buyer\nEmail: ${buyer}\nProduct: Circular knives\n\nCustomer message\nPlease quote.`,
+      ...(index === 0 ? { attachments: [{ filename: "测试图纸.pdf", content: pdf.toString("base64") }] } : {}),
+    });
+    assert.deepEqual(requests.get(`${inquiryId}/receipt`), [{
+      from, to: [buyer], reply_to: replyTo, subject: `Sureay Machinery received your inquiry · ${inquiryId}`,
+      text: `Thank you for contacting Sureay Machinery. We received your inquiry and will review your requirements.\n\nReference: ${inquiryId}\n\nYou can reply to this email to share more details with our sales team.`,
+    }]);
+  }
+});
+
+test("staging preserves the exact original payload for both provider keys", async t => {
+  const f = database(t);
+  const captured = new Map();
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const key = init.headers["Idempotency-Key"];
+    captured.set(key, JSON.parse(init.body));
+    return Response.json({ id: "accepted-" + key });
+  });
+  const env = { ...f.env, INQUIRY_SALES_RECIPIENTS: mailbox.toUpperCase() };
+  await continueDeliveries(env, id);
+  assert.deepEqual(captured.get(`${id}/sales`), {
+    from: env.INQUIRY_FROM, to: [mailbox], subject: `[Sureay staging] New inquiry ${id}`,
+    text: `email: ${mailbox}\nname: Test buyer\nmessage: Please quote.`,
+  });
+  assert.deepEqual(captured.get(`${id}/receipt`), {
+    from: env.INQUIRY_FROM, to: [mailbox], subject: `[Sureay staging] Inquiry received ${id}`,
+    text: `We received your test inquiry. Reference: ${id}`,
+  });
+});
+
+test("unsafe settings and mailbox values leave queued deliveries untouched", async t => {
+  const f = database(t);
+  const outbound = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected call"); });
+  const valid = { ...f.env, INQUIRY_MAIL_MODE: "production",
+    INQUIRY_SALES_RECIPIENTS: "sales@example.invalid,ops@example.invalid", INQUIRY_REPLY_TO: "support@example.invalid" };
+  for (const override of [
+    { INQUIRY_MAIL_MODE: "unknown" }, { INQUIRY_MAIL_MODE: "staging" },
+    { INQUIRY_SALES_RECIPIENTS: "" }, { INQUIRY_SALES_RECIPIENTS: "a@example.invalid," },
+    { INQUIRY_SALES_RECIPIENTS: "sales@example.invalid,\r\nops@example.invalid" },
+    { INQUIRY_REPLY_TO: "a@example.invalid,b@example.invalid" }, { INQUIRY_REPLY_TO: undefined },
+    { INQUIRY_FROM: "sales@example.invalid\n" }, { INQUIRY_FROM: "a@example.invalid,b@example.invalid" },
+  ]) {
+    const env = { ...valid, ...override };
+    assert.equal((await retryDelivery(env, id, "sales")).status, 503);
+    assert.equal((await retryDelivery(env, id, "receipt")).status, 503);
+  }
+  f.db.prepare("UPDATE staging_inquiries SET fields_json=? WHERE id=?")
+    .run(JSON.stringify({ email: "customer@example.invalid\nanother@example.invalid" }), id);
+  assert.equal((await retryDelivery(valid, id, "sales")).status, 503);
+  assert.equal((await retryDelivery(valid, id, "receipt")).status, 503);
+  assert.equal(f.state("sales").state, "pending");
+  assert.equal(f.state("receipt").state, "pending");
+  assert.equal(outbound.mock.callCount(), 0);
+});
+
 test("after restart a multi-chunk attachment is downloadable and only an unaccepted sales email is retried", async t => {
   const pdf = Buffer.alloc(2 * 384 * 1024 + 17, 32);
   pdf.write("%PDF-1.7\n");
@@ -212,4 +306,55 @@ test("unconfigured, unauthorised-recipient, and archive-only records never call 
   assert.equal((await retryDelivery(f.env, id, "sales")).status, 404);
   assert.equal((await downloadAttachment(f.env, id)).status, 404);
   assert.equal(outbound.mock.callCount(), 0);
+});
+
+test("contact intake permits customer addresses in production and restricts staging to its test mailbox", async t => {
+  const { default: worker } = await import("./worker.mjs");
+  const fixture = database(t);
+  const env = {
+    ...fixture.env, RESEND_API_KEY: "",
+    INQUIRY_RATE_LIMIT: { limit: async () => ({ success: true }) },
+  };
+  const production = {
+    INQUIRY_MAIL_MODE: "production",
+    INQUIRY_SALES_RECIPIENTS: "sales@example.invalid,owner@example.invalid",
+    INQUIRY_REPLY_TO: "sales@example.invalid",
+  };
+  const customer = "purchasing@example.invalid";
+  const tasks = [];
+  async function submit(overrides, email, multipart = false) {
+    const fields = { email, firstName: "Test", lastName: "Buyer", message: "Please quote." };
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    const request = new Request("https://site.example.invalid/api/contact", {
+      method: "POST",
+      headers: multipart ? {} : { "Content-Type": "application/json" },
+      body: multipart ? form : JSON.stringify(fields),
+    });
+    return worker.fetch(request, { ...env, ...overrides }, {
+      waitUntil(task) { tasks.push(task); },
+    });
+  }
+
+  assert.equal((await submit({}, customer)).status, 403);
+  assert.equal((await submit({ INQUIRY_MAIL_MODE: "staging" }, customer, true)).status, 403);
+  assert.equal((await submit({ INQUIRY_MAIL_MODE: "prod" }, mailbox)).status, 503);
+  assert.equal((await submit({ INQUIRY_SALES_RECIPIENTS: production.INQUIRY_SALES_RECIPIENTS }, mailbox)).status, 503);
+  assert.equal((await submit({ ...production, INQUIRY_REPLY_TO: "" }, customer)).status, 503);
+  assert.equal((await submit({ ...production, INQUIRY_SALES_RECIPIENTS: "sales@example.invalid,oops" }, customer)).status, 503);
+  assert.equal((await submit(production, "invalid")).status, 400);
+  assert.equal(tasks.length, 0);
+
+  assert.equal((await submit({}, mailbox.toUpperCase())).status, 201);
+  for (const multipart of [true, false]) {
+    const response = await submit(production, customer, multipart);
+    assert.equal(response.status, 201);
+    const { contactId } = (await response.json()).data;
+    const stored = fixture.db.prepare("SELECT fields_json FROM staging_inquiries WHERE id=?").get(contactId);
+    assert.equal(JSON.parse(stored.fields_json).email, customer);
+    const jobs = fixture.db.prepare("SELECT kind FROM staging_deliveries WHERE inquiry_id=? ORDER BY kind").all(contactId);
+    assert.deepEqual(jobs.map(row => row.kind), ["receipt", "sales"]);
+  }
+  await Promise.all(tasks);
+  assert.equal(fixture.db.prepare("SELECT count(*) AS n FROM staging_inquiries").get().n, 4);
 });

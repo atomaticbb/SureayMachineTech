@@ -1,6 +1,7 @@
 import { adminRouter } from "./admin.mjs";
 import { handleCatalogDownload } from "./catalog.mjs";
 import { continueDeliveries } from "./delivery.mjs";
+import { inquiryMailSettings, inquirySubmitterAllowed, isMailbox } from "./mail-settings.mjs";
 import {
   appendRedirectQuery,
   getCategoryRedirect,
@@ -17,7 +18,6 @@ const FIELD_LIMITS = {
 // Each encoded D1 value fits below the per-row limit. A multiple of three
 // lets the individual base64 strings be joined into one mail attachment.
 const CHUNK_BYTES = 384 * 1024;
-const MAILBOX = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
 
 class FormError extends Error {
   constructor(message, status = 400) {
@@ -79,7 +79,7 @@ function contactFields(form) {
     }
     fields[name] = value.trim();
   }
-  if (!MAILBOX.test(fields.email) || !fields.message) {
+  if (!isMailbox(fields.email) || !fields.message) {
     throw new FormError("Enter a valid email address and message.");
   }
   if (form.has("firstName") || form.has("lastName")) {
@@ -169,9 +169,9 @@ async function storeInquiry(db, key, fields, file) {
 }
 
 async function contact(request, env, ctx) {
-  const mailbox = (env.INQUIRY_SALES_RECIPIENTS || "").trim().toLowerCase();
-  if (!env.INQUIRY_DB || !env.INQUIRY_RATE_LIMIT || !MAILBOX.test(mailbox)) {
-    return errorResponse("Staging inquiry configuration is incomplete.", 503);
+  const settings = inquiryMailSettings(env);
+  if (!env.INQUIRY_DB || !env.INQUIRY_RATE_LIMIT || !settings) {
+    return errorResponse("Inquiry configuration is incomplete.", 503);
   }
   if (request.headers.has("Origin") && request.headers.get("Origin") !== new URL(request.url).origin) {
     return errorResponse("Invalid submission origin.", 403);
@@ -182,7 +182,7 @@ async function contact(request, env, ctx) {
   if (!/^[a-zA-Z0-9._-]{1,128}$/.test(key)) throw new FormError("Invalid submission key.");
   const form = await readForm(request);
   const fields = contactFields(form);
-  if (fields.email.toLowerCase() !== mailbox) {
+  if (!inquirySubmitterAllowed(settings, fields.email)) {
     return errorResponse("Use the configured test email address.", 403);
   }
   const file = await attachment(form);
@@ -198,6 +198,21 @@ async function contact(request, env, ctx) {
     message: emailSent ? "Inquiry saved and sales notification accepted." : "Inquiry saved. Sales notification is pending.",
     data: { contactId: id, emailSent, deliveryStatus: emailSent ? "accepted" : "queued" },
   }, { status: created ? 201 : 200 });
+}
+
+export async function handleInquiryRequest(request, env, ctx) {
+  let response;
+  try {
+    response = request.method === "POST"
+      ? await contact(request, env, ctx)
+      : errorResponse("Use POST.", 405);
+  } catch (error) {
+    response = error instanceof FormError
+      ? errorResponse(error.message, error.status)
+      : errorResponse("Inquiry service temporarily unavailable.", 503);
+  }
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }
 
 async function publicPage(request, assets) {
@@ -246,7 +261,7 @@ export default {
     let response;
     try {
       if (pathname === "/api/contact") {
-        response = request.method === "POST" ? await contact(request, env, ctx) : errorResponse("Use POST.", 405);
+        response = await handleInquiryRequest(request, env, ctx);
       } else if (pathname === "/api/catalog-download") {
         response = await handleCatalogDownload(request, env, ctx);
       } else if (pathname.startsWith("/api/admin/") || pathname.startsWith("/api/auth/")) {
