@@ -215,8 +215,8 @@ export async function handleInquiryRequest(request, env, ctx) {
   return response;
 }
 
-async function publicPage(request, assets) {
-  if (!assets) return errorResponse("Staging website assets are not available yet.", 503);
+export async function publicPage(request, assets) {
+  if (!assets) return errorResponse("Website assets are not available yet.", 503);
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   }

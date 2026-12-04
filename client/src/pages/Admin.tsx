@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, memo } from "react";
+import { useState, useEffect, useCallback, useRef, memo } from "react";
 import { useLocation } from "wouter";
 import SEO from "@/components/common/SEO";
 import { cn } from "@/lib/utils";
@@ -88,7 +88,7 @@ interface Contact {
 
 interface Statistics {
   contacts: { total: number; pending: number };
-  analytics: { pageViews: number; uniqueVisitors: number };
+  analytics: { pageViews: number; uniqueVisitors: number; collectionEnabled?: boolean };
   popularPages: Array<{ page: string | null; views: number }>;
 }
 
@@ -338,7 +338,7 @@ function DetailView({
   contact: Contact;
   onBack: () => void;
   refreshContact: (id: string) => Promise<void>;
-  onStatusChange: (id: string, status: string) => Promise<void>;
+  onStatusChange: (id: string, status: ContactStatus) => Promise<void>;
   onFollowUpAdded: (
     id: string,
     content: string,
@@ -716,6 +716,10 @@ export default function Admin() {
     }[]
   >([]);
   const [statistics, setStatistics] = useState<Statistics | null>(null);
+  const statisticsRequest = useRef(0);
+  const [logsCollectionEnabled, setLogsCollectionEnabled] = useState<boolean>();
+  const trafficDisabled =
+    statistics?.analytics.collectionEnabled === false || logsCollectionEnabled === false;
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -731,12 +735,13 @@ export default function Admin() {
   // ── Fetchers ────────────────────────────────────────────────────────────────
 
   const fetchStatistics = useCallback(async () => {
+    const request = ++statisticsRequest.current;
     try {
       const res = await fetch("/api/admin/statistics?days=7", {
         credentials: "include",
       });
       const data = await res.json();
-      if (data.success) setStatistics(data.data);
+      if (data.success && request === statisticsRequest.current) setStatistics(data.data);
     } catch {
       /* non-fatal */
     }
@@ -790,7 +795,10 @@ export default function Admin() {
         credentials: "include",
       });
       const data = await res.json();
-      if (data.success) setAnalytics(data.data.analytics);
+      if (data.success) {
+        setAnalytics(data.data.analytics);
+        setLogsCollectionEnabled(data.data.collectionEnabled);
+      }
     } catch {
       toast.error("流量数据加载失败");
     } finally {
@@ -798,7 +806,7 @@ export default function Admin() {
     }
   }, []);
 
-  const handleStatusChange = useCallback(async (id: string, status: string) => {
+  const handleStatusChange = useCallback(async (id: string, status: ContactStatus) => {
     try {
       const res = await fetch(`/api/admin/contacts/${id}/status`, {
         method: "PATCH",
@@ -807,18 +815,14 @@ export default function Admin() {
         body: JSON.stringify({ status }),
       });
       const data = await res.json();
-      if (data.success) {
-        setContacts(prev =>
-          prev.map(c =>
-            c.id === id ? { ...c, status: status as ContactStatus } : c
-          )
-        );
-        toast.success("状态已更新");
-      }
+      if (!res.ok || !data.success) throw new Error("状态更新失败");
+      setContacts(prev => prev.map(c => c.id === id ? { ...c, status } : c));
+      void fetchStatistics();
+      toast.success("状态已更新");
     } catch {
       toast.error("状态更新失败");
     }
-  }, []);
+  }, [fetchStatistics]);
 
   const handleFollowUpAdded = useCallback(
     async (
@@ -849,6 +853,7 @@ export default function Admin() {
               : c
           )
         );
+        if (status) void fetchStatistics();
         toast.success("跟进记录已添加");
       } catch (err) {
         const msg = err instanceof Error ? err.message : "跟进记录添加失败";
@@ -856,7 +861,7 @@ export default function Admin() {
         throw err; // re-throw so DetailView can reset submitting state
       }
     },
-    []
+    [fetchStatistics]
   );
 
   const refreshContact = useCallback(async (id: string) => {
@@ -922,36 +927,44 @@ export default function Admin() {
                 </span>
               </div>
 
-              <div className="w-px h-4 bg-primary-foreground/20 hidden sm:block" />
-
-              <div className="hidden sm:flex items-center gap-2 text-sm">
-                <Eye className="h-3.5 w-3.5 opacity-60" />
-                <span className="font-black">
-                  {statistics.analytics.pageViews}
+              {trafficDisabled ? (
+                <span className="hidden sm:inline text-xs text-primary-foreground/70">
+                  访问日志采集已关闭
                 </span>
-                <span className="text-primary-foreground/60 text-xs">
-                  次浏览
-                </span>
-                <span className="font-black text-emerald-400 ml-1">
-                  {statistics.analytics.uniqueVisitors}
-                </span>
-                <span className="text-primary-foreground/60 text-xs">
-                  位访客
-                </span>
-              </div>
-
-              {statistics.popularPages[0]?.page && (
+              ) : (
                 <>
-                  <div className="w-px h-4 bg-primary-foreground/20" />
-                  <div className="hidden md:flex items-center gap-2 text-sm min-w-0">
-                    <TrendingUp className="h-3.5 w-3.5 opacity-60 shrink-0" />
-                    <span className="font-mono text-xs text-primary-foreground/70 truncate max-w-[200px]">
-                      {statistics.popularPages[0].page}
+                  <div className="w-px h-4 bg-primary-foreground/20 hidden sm:block" />
+
+                  <div className="hidden sm:flex items-center gap-2 text-sm">
+                    <Eye className="h-3.5 w-3.5 opacity-60" />
+                    <span className="font-black">
+                      {statistics.analytics.pageViews}
                     </span>
-                    <span className="text-primary-foreground/60 text-xs shrink-0">
-                      热门页面
+                    <span className="text-primary-foreground/60 text-xs">
+                      次浏览
+                    </span>
+                    <span className="font-black text-emerald-400 ml-1">
+                      {statistics.analytics.uniqueVisitors}
+                    </span>
+                    <span className="text-primary-foreground/60 text-xs">
+                      位访客
                     </span>
                   </div>
+
+                  {statistics.popularPages[0]?.page && (
+                    <>
+                      <div className="w-px h-4 bg-primary-foreground/20" />
+                      <div className="hidden md:flex items-center gap-2 text-sm min-w-0">
+                        <TrendingUp className="h-3.5 w-3.5 opacity-60 shrink-0" />
+                        <span className="font-mono text-xs text-primary-foreground/70 truncate max-w-[200px]">
+                          {statistics.popularPages[0].page}
+                        </span>
+                        <span className="text-primary-foreground/60 text-xs shrink-0">
+                          热门页面
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
             </>
@@ -1152,17 +1165,18 @@ export default function Admin() {
                   </Button>
                 </div>
 
+                {(trafficDisabled || (!loading && analytics.length === 0)) && (
+                  <p className="text-muted-foreground text-sm text-center py-4">
+                    {trafficDisabled ? "当前未启用站内访问日志采集。" : "暂无访问数据"}
+                  </p>
+                )}
                 {loading ? (
                   <div className="space-y-3">
                     {Array.from({ length: 8 }).map((_, i) => (
                       <Skeleton key={i} className="h-10 w-full" />
                     ))}
                   </div>
-                ) : analytics.length === 0 ? (
-                  <p className="text-muted-foreground text-sm text-center py-12">
-                    暂无访问数据
-                  </p>
-                ) : (
+                ) : analytics.length > 0 && (
                   <div className="border border-border">
                     <Table>
                       <TableHeader>

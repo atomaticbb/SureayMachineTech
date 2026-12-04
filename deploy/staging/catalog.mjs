@@ -1,4 +1,5 @@
 import { CatalogDownloadSchema } from "../../shared/validators/catalogDownload.ts";
+import { inquiryMailSettings, inquirySubmitterAllowed, isSender } from "./mail-settings.mjs";
 
 const MAX_JSON_BYTES = 50 * 1024;
 
@@ -7,8 +8,8 @@ function failure(status, message) {
 }
 
 async function notifySales(env, id, email, productId) {
-  const recipient = env.INQUIRY_SALES_RECIPIENTS?.trim();
-  if (!env.RESEND_API_KEY || !env.INQUIRY_FROM || recipient?.toLowerCase() !== email.toLowerCase()) return;
+  const settings = inquiryMailSettings(env);
+  if (!env.RESEND_API_KEY || !isSender(env.INQUIRY_FROM) || !inquirySubmitterAllowed(settings, email)) return;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     redirect: "manual",
@@ -20,8 +21,9 @@ async function notifySales(env, id, email, productId) {
     },
     body: JSON.stringify({
       from: env.INQUIRY_FROM,
-      to: [recipient],
-      subject: "[Sureay staging] Catalog download",
+      to: settings.recipients,
+      ...(settings.production ? { reply_to: email } : {}),
+      subject: settings.production ? `[CATALOG DOWNLOAD] ${email}` : "[Sureay staging] Catalog download",
       text: `Catalog download lead\nEmail: ${email}${productId ? `\nProduct: /products/${productId}` : ""}`,
     }),
   });

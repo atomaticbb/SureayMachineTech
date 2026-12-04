@@ -13,6 +13,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import puppeteer from "puppeteer";
 
+const production = process.argv[2] === "--production";
+if (process.argv.length > (production ? 3 : 2)) {
+  throw new Error("Usage: node verify-business-local.mjs [--production]");
+}
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const source = path.join(root, "deploy/staging");
 const assets = path.join(root, "dist/public");
@@ -62,7 +67,7 @@ async function waitForServer(child, origin, diagnostics) {
   for (let i = 0; i < 120; i++) {
     if (child.exitCode !== null || child.signalCode) break;
     const response = await fetch(origin + "/robots.txt").catch(() => null);
-    if (response?.ok && (await response.text()).includes("Disallow: /")) return;
+    if (response?.ok && (await response.text()).split(/\r?\n/).includes(production ? "Allow: /" : "Disallow: /")) return;
     await delay(500);
   }
   throw new Error("Local Wrangler did not start. " + diagnostics());
@@ -241,11 +246,15 @@ try {
   await mkdir(cliEnv.XDG_CONFIG_HOME);
   await writeFile(path.join(temporary, drawingName), drawing);
   await writeFile(config, JSON.stringify({
-    name: "sureay-local-business-test", main: path.join(source, "worker.mjs"), compatibility_date: "2026-11-23",
+    name: "sureay-local-business-test", main: path.join(root, production ? "deploy/production/worker.mjs" : "deploy/staging/worker.mjs"), compatibility_date: "2026-11-23",
     assets: { binding: "ASSETS", directory: assets, html_handling: "drop-trailing-slash", not_found_handling: "none", run_worker_first: true },
     d1_databases: [{ binding: "INQUIRY_DB", database_name: "sureay-qa", database_id: randomUUID() }],
     ratelimits: [{ name: "INQUIRY_RATE_LIMIT", namespace_id: "1", simple: { limit: 3, period: 60 } }],
-    vars: { INQUIRY_SALES_RECIPIENTS: email, ADMIN_USERNAME: username, ADMIN_PASSWORD: password },
+    vars: {
+      INQUIRY_SALES_RECIPIENTS: production ? "sales@example.invalid,owner@example.invalid" : email,
+      ...(production && { INQUIRY_MAIL_MODE: "production", INQUIRY_REPLY_TO: "sales@example.invalid" }),
+      ADMIN_USERNAME: username, ADMIN_PASSWORD: password,
+    },
   }), { mode: 0o600 });
   const schemas = ["schema.sql", "admin-schema.sql", "catalog-schema.sql"];
   const sql = await Promise.all(schemas.map(name => readFile(path.join(source, name), "utf8")));
@@ -264,6 +273,12 @@ try {
     stream.on("data", data => { output = (output + data.toString()).slice(-4000); });
   }
   await waitForServer(child, origin, () => output.replaceAll(password, "[redacted]"));
+  if (production) {
+    const verification = await exec(process.execPath, [
+      path.join(root, "deploy/production/verify-site.mjs"), origin,
+    ], { cwd: root, env: cliEnv, maxBuffer: 1024 * 1024 });
+    console.log(verification.stdout.trim());
+  }
   browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"], ...await browserOptions() });
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
@@ -287,7 +302,7 @@ try {
   assert.deepEqual(JSON.parse(command)[0].results[0], {
     inquiries: 1, pending_emails: 2, list_downloads: 1, product_downloads: 1,
   });
-  console.log("Local staging checks passed: inquiry replay, both handbook gates, admin login, attachment recovery, follow-up, status persistence and session revocation.");
+  console.log("Local business checks passed: inquiry replay, both handbook gates, admin login, attachment recovery, follow-up, status persistence and session revocation.");
 } finally {
   await browser?.close();
   await stop(child);

@@ -5,6 +5,10 @@ import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import chromium, { inflate } from "@sparticuz/chromium";
 
+const production = process.argv[2] === "--production";
+if (process.argv.length > (production ? 3 : 2)) {
+  throw new Error("Usage: node build.mjs [--production]");
+}
 const project = fileURLToPath(new URL("../../../", import.meta.url));
 const scratch = await mkdtemp(join(tmpdir(), "sureay-staging-chromium-"));
 process.env.TMPDIR = scratch;
@@ -21,9 +25,19 @@ try {
   }
   if (probe.status !== 0) throw probe.error ?? new Error(probe.stderr || "Chromium failed to start");
   console.log(probe.stdout.trim());
-  const build = spawnSync("pnpm", ["run", "build:staging"], { cwd: project, env, stdio: "inherit" });
-  if (build.error) throw build.error;
-  process.exitCode = build.status ?? 1;
+  if (production) {
+    env.NODE_ENV = "production";
+    env.PRERENDER_LANGS = "all";
+  }
+  const scripts = production ? ["build", "test:seo"] : ["build:staging"];
+  for (const script of scripts) {
+    const result = spawnSync("pnpm", ["run", script], { cwd: project, env, stdio: "inherit" });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      process.exitCode = result.status ?? 1;
+      break;
+    }
+  }
 } finally {
   await rm(scratch, { recursive: true, force: true });
 }

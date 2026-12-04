@@ -1,0 +1,32 @@
+name: Check the production site candidate
+
+on:
+  push:
+    branches: [cloudflare-production]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+      - name: Install project dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Build the full production site and verify metadata
+        run: pnpm run build:cloudflare:production
+      - name: Check mail routing and inquiry persistence
+        run: node --test deploy/staging/*.test.mjs
+      - name: Verify the site and business flows on an isolated Worker
+        run: npx --yes --package=wrangler@4.170.0 -c 'node deploy/staging/verify-business-local.mjs --production'
