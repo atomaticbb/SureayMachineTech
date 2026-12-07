@@ -2,7 +2,7 @@ name: Check the production site candidate
 
 on:
   push:
-    branches: [cloudflare-production]
+    branches: [cloudflare-production, cloudflare-production-new-account]
 
 permissions:
   contents: read
