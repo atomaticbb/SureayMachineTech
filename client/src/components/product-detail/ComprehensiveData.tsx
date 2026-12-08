@@ -21,53 +21,58 @@ export default function ComprehensiveData({ blade }: ComprehensiveDataProps) {
   const heading = t("productDetail.comprehensiveData.headline");
   const standardRows = blade.standardDimensions ?? [];
   const standardColumns = getStandardColumns(blade, standardRows, t);
-  const dimensionTables = blade.detailLayout
+  const dimensionTables = blade.dimensionTables?.length || blade.detailLayout
     ? getBladeDimensionTables(blade, heading, standardColumns)
     : undefined;
   if (dimensionTables?.length) {
     const renderTable = (table: (typeof dimensionTables)[number]) => (
-      <Table
-        aria-label={table.title}
-        pinFirstColumn
-        className="border-collapse border border-slate-300 font-sans [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200"
-      >
-        <TableHeader>
-          <TableRow className="border-slate-300 bg-white hover:bg-white">
-            {table.columns.map(column => (
-              <TableHead
-                key={column}
-                scope="col"
-                className="h-auto whitespace-nowrap px-4 py-4 text-[14px] font-medium leading-5 text-slate-600"
-              >
-                {column === ITEM_NO_COLUMN ? t("bladeUi.itemNo") : column}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {table.rows.map(([partNo, ...values]) => (
-            <TableRow
-              key={JSON.stringify([partNo, ...values])}
-              className="border-slate-100 bg-white hover:bg-white"
-            >
-              <th
-                scope="row"
-                className="whitespace-nowrap px-4 py-3.5 text-left text-[16px] font-semibold leading-[1.4] text-[#001f4d]"
-              >
-                {partNo}
-              </th>
-              {values.map((value, index) => (
-                <TableCell
-                  key={table.columns[index + 1]}
-                  className="whitespace-nowrap px-4 py-3.5 text-[16px] leading-[1.4] text-slate-800"
+      <>
+        <Table
+          aria-label={table.title}
+          pinFirstColumn
+          className="border-collapse border border-slate-300 font-sans [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200"
+        >
+          <TableHeader>
+            <TableRow className="border-slate-300 bg-white hover:bg-white">
+              {table.columns.map(column => (
+                <TableHead
+                  key={column}
+                  scope="col"
+                  className="h-auto whitespace-nowrap px-4 py-4 text-[14px] font-medium leading-5 text-slate-600"
                 >
-                  {value}
-                </TableCell>
+                  {column === ITEM_NO_COLUMN ? t("bladeUi.itemNo") : column}
+                </TableHead>
               ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {table.rows.map(([partNo, ...values]) => (
+              <TableRow
+                key={JSON.stringify([partNo, ...values])}
+                className="border-slate-100 bg-white hover:bg-white"
+              >
+                <th
+                  scope="row"
+                  className="whitespace-nowrap px-4 py-3.5 text-left text-[16px] font-semibold leading-[1.4] text-[#001f4d]"
+                >
+                  {partNo}
+                </th>
+                {values.map((value, index) => (
+                  <TableCell
+                    key={table.columns[index + 1]}
+                    className="whitespace-nowrap px-4 py-3.5 text-[16px] leading-[1.4] text-slate-800"
+                  >
+                    {value}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {table.note && (
+          <p className="mt-3 text-sm text-slate-600">{table.note}</p>
+        )}
+      </>
     );
     return (
       <section

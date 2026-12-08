@@ -1,4 +1,4 @@
-import type { Blade, StandardDimension } from "./blades";
+import type { Blade, BladeDimensionTable, StandardDimension } from "./blades";
 
 const shredderDimensionOmissions: Record<string, ("col0" | "col2")[]> = {
   "twin-shaft-blades-recycling": ["col0"],
@@ -82,7 +82,8 @@ export function getBladeDimensionTables(
   blade: Blade,
   heading: string,
   standardColumns: ReturnType<typeof getStandardColumns>
-) {
+): BladeDimensionTable[] {
+  if (blade.dimensionTables?.length) return blade.dimensionTables;
   if (blade.detailLayout?.dimensionTables.length) {
     return blade.detailLayout.dimensionTables;
   }

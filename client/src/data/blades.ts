@@ -43,6 +43,15 @@ export interface StandardDimension {
   oem?: string; // Typical OEM platform / compatible machine model
 }
 
+export interface BladeDimensionTable {
+  id: string;
+  tabLabel: string;
+  title: string;
+  columns: string[];
+  rows: string[][];
+  note?: string;
+}
+
 // ===== BLADE CATEGORY TYPES =====
 // Organised by cutting process / application cluster
 export type BladeCategoryType =
@@ -122,6 +131,7 @@ export interface Blade {
   components?: BladeComponent[]; // TechnicalAudit cards
   componentsIntro?: string; // optional lede paragraph above the TechnicalAudit card grid
   standardDimensions?: StandardDimension[]; // ComprehensiveData table
+  dimensionTables?: BladeDimensionTable[];
   detailLayout?: {
     seoTitle?: string;
     heroAlt?: string;
@@ -141,13 +151,7 @@ export interface Blade {
       description: string;
       buttonLabel: string;
     };
-    dimensionTables: {
-      id: string;
-      tabLabel: string;
-      title: string;
-      columns: string[];
-      rows: string[][];
-    }[];
+    dimensionTables: BladeDimensionTable[];
   };
   steelGrades?: {
     // Steel grade comparison table, rendered between DecisiveSpecs and ComprehensiveData
@@ -290,10 +294,6 @@ const sharedSlitterModels = {
     "Dusenbery 783533",
   ],
 };
-
-type BladeDimensionTable = NonNullable<
-  Blade["detailLayout"]
->["dimensionTables"][number];
 
 const corrugatedThinBladeTable: BladeDimensionTable = {
   id: "thin",
@@ -2490,7 +2490,7 @@ export const blades: Blade[] = [
         {
           question: "How do I select replacement knives for my plastic granulator?",
           answer:
-            "Use the machine model, knife position and original part number, then compare the length, section, bevel and fixing pattern. Rotor and bed knives can differ within the same machine. The standard-dimensions table gives individual configurations, while the knife drawing establishes the exact replacement for your installed cutting chamber.",
+            "Use the machine model, knife position and original part number, then compare the length, section, bevel and fixing pattern. Rotor and bed knives can differ within the same machine. Use the dimensions tables to look up a knife by mounting pattern or machine model, then confirm the fit against the knife drawing.",
         },
         {
           question: "What do rotor knives, fly knives and bed knives mean?",
@@ -2531,66 +2531,51 @@ export const blades: Blade[] = [
       company: [],
     },
     dimensionLabels: {
-      col0: "Configuration",
-      col1: "Dimensions (L × W × T)",
-      col2: "Hole Center Pitch",
       caption:
         "* Standard dimensions for rotor and stator knives in millimeters (mm). Custom profiles to drawing within 10 days.",
     },
-    standardDimensions: [
+    dimensionTables: [
       {
-        itemNo: "SR002801",
-        spec: "Double hole",
-        od: "90 × 70 × 8",
-        bolt: "40 / 45 / 50",
-      },
-      { itemNo: "SR002802", spec: "Double hole", od: "120 × 70 × 8", bolt: "60" },
-      { itemNo: "SR002803", spec: "Triple hole", od: "126 × 60 × 8", bolt: "40" },
-      {
-        itemNo: "SR002804",
-        spec: "Triple hole",
-        od: "150 × 70 × 8",
-        bolt: "50 / 55",
-      },
-      { itemNo: "SR002805", spec: "Triple hole", od: "170 × 70 × 8", bolt: "45" },
-      { itemNo: "SR002806", spec: "Triple hole", od: "180 × 70 × 8", bolt: "60" },
-      { itemNo: "SR002807", spec: "Quadra hole", od: "170 × 70 × 8", bolt: "40" },
-      { itemNo: "SR002808", spec: "Quadra hole", od: "200 × 70 × 8", bolt: "50" },
-      {
-        itemNo: "SR002809",
-        spec: "ZERMA GSP 560/700 rotor — position 501",
-        od: "310 × 100 × 22",
-        bolt: "To drawing",
+        id: "mounting-pattern",
+        tabLabel: "By Hole Pattern",
+        title: "Granulator Knives by Hole Pattern",
+        columns: [
+          ITEM_NO_COLUMN,
+          "Dimensions (L × W × T, mm)",
+          "Holes / Slots",
+          "Hole Center Pitch (mm)",
+        ],
+        rows: [
+          ["SR002801", "90 × 70 × 8", "2 holes", "40 / 45 / 50"],
+          ["SR002802", "120 × 70 × 8", "2 holes", "60"],
+          ["SR002803", "126 × 60 × 8", "3 holes", "40"],
+          ["SR002804", "150 × 70 × 8", "3 holes", "50 / 55"],
+          ["SR002805", "170 × 70 × 8", "3 holes", "45"],
+          ["SR002806", "180 × 70 × 8", "3 holes", "60"],
+          ["SR002807", "170 × 70 × 8", "4 holes", "40"],
+          ["SR002808", "200 × 70 × 8", "4 holes", "50"],
+        ],
       },
       {
-        itemNo: "SR002810",
-        spec: "ZERMA GSP 560/700 stator — position 601",
-        od: "646 × 100 × 22",
-        bolt: "To drawing",
-      },
-      {
-        itemNo: "SR002811",
-        spec: "ZERMA GSH 800/1200 rotor — 80000900",
-        od: "568 × 100 × 22",
-        bolt: "To drawing",
-      },
-      {
-        itemNo: "SR002812",
-        spec: "ZERMA GSH 800/1200 stator — 80001050",
-        od: "1178 × 100 × 22",
-        bolt: "To drawing",
-      },
-      {
-        itemNo: "SR002813",
-        spec: "ZERMA GSH 800/1600 rotor — 80000920",
-        od: "385 × 100 × 22",
-        bolt: "To drawing",
-      },
-      {
-        itemNo: "SR002814",
-        spec: "ZERMA GSH 800/1600 stator — 80001070",
-        od: "795 × 100 × 22",
-        bolt: "To drawing",
+        id: "machine-model",
+        tabLabel: "By Machine Model",
+        title: "Granulator Knives by Machine Model",
+        columns: [
+          ITEM_NO_COLUMN,
+          "Machine Make & Model",
+          "Knife Type",
+          "Dimensions (L × W × T, mm)",
+          "OEM Reference",
+        ],
+        rows: [
+          ["SR002809", "ZERMA GSP 560/700", "Rotor Knife", "310 × 100 × 22", "Pos. 501"],
+          ["SR002810", "ZERMA GSP 560/700", "Bed Knife", "646 × 100 × 22", "Pos. 601"],
+          ["SR002811", "ZERMA GSH 800/1200", "Rotor Knife", "568 × 100 × 22", "Part No. 80000900"],
+          ["SR002812", "ZERMA GSH 800/1200", "Bed Knife", "1178 × 100 × 22", "Part No. 80001050"],
+          ["SR002813", "ZERMA GSH 800/1600", "Rotor Knife", "385 × 100 × 22", "Part No. 80000920"],
+          ["SR002814", "ZERMA GSH 800/1600", "Bed Knife", "795 × 100 × 22", "Part No. 80001070"],
+        ],
+        note: "For these ZERMA knives, confirm the mounting-hole pitch against the knife drawing.",
       },
     ],
   },
@@ -8756,7 +8741,7 @@ export function getBladeSizeRange(
   const index = source.specs.findIndex(spec =>
     /^(?:outer diameter|diameter (?:range|capacity)|length(?: capability| capacity)?|hole diameter)$/i.test(
       spec.label
-    )
+    ) || (source.dimensionTables?.length && spec.label === "Sizes")
   );
   return blade.specs[index]?.value ?? source.specs[index]?.value;
 }

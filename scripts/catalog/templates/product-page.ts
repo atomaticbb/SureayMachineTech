@@ -70,7 +70,8 @@ function renderTable(table: Table, copy: CatalogCopy) {
         `<tr>${row.map(v => `<td><bdi${/^SR\d{6}$/.test(v) ? ' class="item-number"' : ""} dir="${/^[\s+±<≥≤=ØΦ×∅0-9]|^SR\d/.test(v) ? "ltr" : "auto"}">${escapeHtml(v || "—")}</bdi></td>`).join("")}</tr>`
     )
     .join("");
-  return `<div class="table-block"><h3>${escapeHtml(table.title)}</h3><table><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const note = table.note ? `<p class="dimension-note">${escapeHtml(table.note)}</p>` : "";
+  return `<div class="table-block"><h3>${escapeHtml(table.title)}</h3><table><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>${note}</div>`;
 }
 
 export async function buildProductPages(

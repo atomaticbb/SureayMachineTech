@@ -84,6 +84,8 @@
 
 原始单位为 mm，无换算。孔中心距 NOT FOUND，页面标为 To drawing，不用紧固件数量或零件位置推算孔距。所有原八行的孔型及孔距不变；第一列名称改为 Configuration，兼容原孔型及新增的具体刀位参考。
 
+2026-12-07 英文页按用户确认的字段拆表。SR002801–808 按安装孔型列出长宽厚、孔数和孔中心距。SR002809–814 按 ZERMA 机型列出动刀／定刀、长宽厚及原厂参考，并在表下提示按图确认孔距。GSP 的 501、601 标作图中位置，GSH 的八位编号标作原厂件号。[Carolina Knife 目录](https://www.carolinaknife.com/product-category/straight-blades/granulator-blades/)用于核对选型字段。尺寸与参考编号沿用上表来源。
+
 ## 聚合页对齐
 
 Slitter 保留现有布局。Shredder、Metal Shear、Paper Cutting、Log Saw、Other & Custom、Wood Chipper 使用同一结构：简短 Hero → 平铺产品卡 → 已有选型文章 → OEM Compatibility → RFQ。
