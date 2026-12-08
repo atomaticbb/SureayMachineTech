@@ -39,6 +39,29 @@ function numericCellsMatch(source: string, translated: string | undefined) {
   }
 }
 
+function expectLocalizedGranulatorDimensions(source: Blade, blade: Blade) {
+  // The translations present the same configurations in the earlier flat table.
+  const [patterns, machines] = source.dimensionTables!;
+  expect(blade.dimensionTables).toBeUndefined();
+  const rows = blade.standardDimensions ?? [];
+  expect(rows.map(row => row.itemNo)).toEqual(
+    [...patterns.rows, ...machines.rows].map(([itemNo]) => itemNo)
+  );
+  for (const [itemNo, size, , pitch] of patterns.rows) {
+    const row = rows.find(row => row.itemNo === itemNo)!;
+    expect(row.od).toBe(size);
+    expect(row.bolt).toBe(pitch);
+    expect(row.spec).toMatch(/\S/);
+  }
+  for (const [itemNo, model, , size, reference] of machines.rows) {
+    const row = rows.find(row => row.itemNo === itemNo)!;
+    expect(row.od).toBe(size);
+    expect(row.spec).toContain("ZERMA");
+    expect(row.spec?.match(/\d+/g)).toEqual((model + " " + reference).match(/\d+/g));
+    expect(row.bolt).toMatch(/^[^\d]+$/);
+  }
+}
+
 function productImages(blade: Blade) {
   return {
     image: blade.image,
@@ -72,15 +95,17 @@ describe.each(PUBLISHED_LANG_PREFIXES)(
           source.components?.map(c => [c.id, c.link, c.relatedBladeIds])
         );
 
-        const dimensions = blade.standardDimensions ?? [];
-        expect(dimensions).toHaveLength(source.standardDimensions?.length ?? 0);
-        for (const [index, row] of (
-          source.standardDimensions ?? []
-        ).entries()) {
-          const actual = dimensions[index];
-          expect(actual.itemNo).toBe(row.itemNo);
-          for (const key of Object.keys(row) as (keyof typeof row)[]) {
-            numericCellsMatch(row[key]!, actual[key]);
+        if (source.id === "granulator-blades") {
+          expectLocalizedGranulatorDimensions(source, blade);
+        } else {
+          const dimensions = blade.standardDimensions ?? [];
+          expect(dimensions).toHaveLength(source.standardDimensions?.length ?? 0);
+          for (const [index, row] of (source.standardDimensions ?? []).entries()) {
+            const actual = dimensions[index];
+            expect(actual.itemNo).toBe(row.itemNo);
+            for (const key of Object.keys(row) as (keyof typeof row)[]) {
+              numericCellsMatch(row[key]!, actual[key]);
+            }
           }
         }
 

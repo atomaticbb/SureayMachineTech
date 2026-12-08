@@ -415,6 +415,9 @@ describe("Slitter original catalog restoration", () => {
       ...(blade.standardDimensions ?? []).flatMap(row =>
         row.itemNo ? [row.itemNo] : []
       ),
+      ...(blade.dimensionTables ?? []).flatMap(table =>
+        table.rows.map(row => row[0])
+      ),
       ...(blade.detailLayout?.dimensionTables ?? []).flatMap(table =>
         table.rows.map(row => row[0])
       ),

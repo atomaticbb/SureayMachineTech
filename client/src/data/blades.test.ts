@@ -11,8 +11,14 @@ import {
   isUpgradedShredderBlade,
 } from "./blades";
 import { COMPLETE_CATALOG_URL } from "../lib/catalogPdf";
+import { getBladeDimensionTables } from "./blade-dimension-tables";
 
 const catalog = [...blades, ...draftBlades];
+const catalogItemNumbers = catalog.flatMap(blade => [
+  ...(blade.standardDimensions ?? []).map(row => row.itemNo),
+  ...(blade.dimensionTables ?? []).flatMap(table => table.rows.map(row => row[0])),
+  ...(blade.detailLayout?.dimensionTables ?? []).flatMap(table => table.rows.map(row => row[0])),
+]);
 
 describe("published blade catalog downloads", () => {
   it("uses the English catalog for all blade downloads", () => {
@@ -178,13 +184,6 @@ describe("English catalog item numbers", () => {
         ],
       },
     ];
-    const identifiers = catalog.flatMap((blade) => [
-      ...(blade.standardDimensions ?? []).map((row) => row.itemNo),
-      ...(blade.detailLayout?.dimensionTables ?? []).flatMap((table) =>
-        table.rows.map((row) => row[0])
-      ),
-    ]);
-
     for (const expected of configurations) {
       const blade = blades.find((product) => product.id === expected.id)!;
       const rows = blade.standardDimensions ?? [];
@@ -217,7 +216,7 @@ describe("English catalog item numbers", () => {
           new RegExp(`^${expected.prefix}\\d{3}$`)
         );
         expect(
-          identifiers.filter((item) => item === row.itemNo),
+          catalogItemNumbers.filter((item) => item === row.itemNo),
           row.itemNo
         ).toHaveLength(1);
       }
@@ -239,12 +238,8 @@ describe("English catalog item numbers", () => {
       ["SR005105", "870", "60", "6.0"],
       ["SR005106", "1000", "60", "6.0"],
     ]);
-    const identifiers = catalog.flatMap(b => [
-      ...(b.standardDimensions ?? []).flatMap(row => row.itemNo ? [row.itemNo] : []),
-      ...(b.detailLayout?.dimensionTables ?? []).flatMap(table => table.rows.map(row => row[0])),
-    ]);
     for (const row of rows ?? []) {
-      expect(identifiers.filter(item => item === row.itemNo)).toHaveLength(1);
+      expect(catalogItemNumbers.filter(item => item === row.itemNo)).toHaveLength(1);
     }
   });
 
@@ -266,48 +261,52 @@ describe("English catalog item numbers", () => {
     expect(blade.dimensionLabels?.col0).toBeUndefined();
   });
 
-  it("retains the eight original Granulator configurations alongside six OEM supplements", () => {
+  it("lists eight Granulator mounting patterns and six ZERMA replacements in separate tables", () => {
     const blade = blades.find(b => b.id === "granulator-blades")!;
-    const rows = blade.standardDimensions ?? [];
-    expect(rows).toHaveLength(14);
-    expect(rows.slice(0, 8).map(row => [row.itemNo, row.spec, row.od, row.bolt])).toEqual([
-      ["SR002801", "Double hole", "90 × 70 × 8", "40 / 45 / 50"],
-      ["SR002802", "Double hole", "120 × 70 × 8", "60"],
-      ["SR002803", "Triple hole", "126 × 60 × 8", "40"],
-      ["SR002804", "Triple hole", "150 × 70 × 8", "50 / 55"],
-      ["SR002805", "Triple hole", "170 × 70 × 8", "45"],
-      ["SR002806", "Triple hole", "180 × 70 × 8", "60"],
-      ["SR002807", "Quadra hole", "170 × 70 × 8", "40"],
-      ["SR002808", "Quadra hole", "200 × 70 × 8", "50"],
+    const tables = getBladeDimensionTables(blade, "Common Standard Dimensions", []);
+    expect(tables).toHaveLength(2);
+    const [patterns, machines] = tables;
+    expect(patterns.columns).toEqual([
+      "Item No.", "Dimensions (L × W × T, mm)", "Holes / Slots", "Hole Center Pitch (mm)",
     ]);
-    expect(rows.slice(8).map(row => [row.itemNo, row.od, row.bolt])).toEqual([
-      ["SR002809", "310 × 100 × 22", "To drawing"],
-      ["SR002810", "646 × 100 × 22", "To drawing"],
-      ["SR002811", "568 × 100 × 22", "To drawing"],
-      ["SR002812", "1178 × 100 × 22", "To drawing"],
-      ["SR002813", "385 × 100 × 22", "To drawing"],
-      ["SR002814", "795 × 100 × 22", "To drawing"],
+    expect(patterns.rows).toEqual([
+      ["SR002801", "90 × 70 × 8", "2 holes", "40 / 45 / 50"],
+      ["SR002802", "120 × 70 × 8", "2 holes", "60"],
+      ["SR002803", "126 × 60 × 8", "3 holes", "40"],
+      ["SR002804", "150 × 70 × 8", "3 holes", "50 / 55"],
+      ["SR002805", "170 × 70 × 8", "3 holes", "45"],
+      ["SR002806", "180 × 70 × 8", "3 holes", "60"],
+      ["SR002807", "170 × 70 × 8", "4 holes", "40"],
+      ["SR002808", "200 × 70 × 8", "4 holes", "50"],
     ]);
-    expect(rows.slice(8).every(row => row.spec?.includes("ZERMA"))).toBe(true);
-    expect(blade.dimensionLabels?.col0).toBe("Configuration");
+    expect(machines.columns).toEqual([
+      "Item No.", "Machine Make & Model", "Knife Type", "Dimensions (L × W × T, mm)", "OEM Reference",
+    ]);
+    expect(machines.rows).toEqual([
+      ["SR002809", "ZERMA GSP 560/700", "Rotor Knife", "310 × 100 × 22", "Pos. 501"],
+      ["SR002810", "ZERMA GSP 560/700", "Bed Knife", "646 × 100 × 22", "Pos. 601"],
+      ["SR002811", "ZERMA GSH 800/1200", "Rotor Knife", "568 × 100 × 22", "Part No. 80000900"],
+      ["SR002812", "ZERMA GSH 800/1200", "Bed Knife", "1178 × 100 × 22", "Part No. 80001050"],
+      ["SR002813", "ZERMA GSH 800/1600", "Rotor Knife", "385 × 100 × 22", "Part No. 80000920"],
+      ["SR002814", "ZERMA GSH 800/1600", "Bed Knife", "795 × 100 × 22", "Part No. 80001070"],
+    ]);
+    expect(machines.note).toMatch(/pitch/i);
+    expect(machines.note).toMatch(/drawing/i);
     expect(getBladeSizeRange(blade)).toBe("90–1178 mm");
 
-    const allIdentifiers = catalog.flatMap(product => [
-      ...(product.standardDimensions ?? []).map(row => row.itemNo),
-      ...(product.detailLayout?.dimensionTables ?? []).flatMap(table => table.rows.map(row => row[0])),
-    ]);
-    const restored = [
-      ...rows,
-      ...(blades.find(product => product.id === "nonwoven-log-saw-blades")?.standardDimensions ?? []),
+    const restoredIds = [
+      ...tables.flatMap(table => table.rows.map(row => row[0])),
+      ...(blades.find(product => product.id === "nonwoven-log-saw-blades")?.standardDimensions ?? []).map(row => row.itemNo),
     ];
-    for (const row of restored) {
-      expect(allIdentifiers.filter(item => item === row.itemNo), row.itemNo).toHaveLength(1);
+    for (const itemNo of restoredIds) {
+      expect(catalogItemNumbers.filter(item => item === itemNo), itemNo).toHaveLength(1);
     }
   });
 
   it("uses Item No. for every configured dimensions table", () => {
     for (const blade of catalog) {
-      for (const table of blade.detailLayout?.dimensionTables ?? []) {
+      const tables = [...(blade.dimensionTables ?? []), ...(blade.detailLayout?.dimensionTables ?? [])];
+      for (const table of tables) {
         const context = `${blade.id}/${table.id}`;
         expect(table.columns[0], context).toBe("Item No.");
         expect(table.rows.length, context).toBeGreaterThan(0);
@@ -455,6 +454,7 @@ describe("upgraded English catalog pages", () => {
     const drawingOnly = new Set(["special-shaped-blades", "flying-shear-blades"]);
     for (const blade of blades) {
       const count = (blade.standardDimensions?.length ?? 0) +
+        (blade.dimensionTables ?? []).reduce((total, table) => total + table.rows.length, 0) +
         (blade.detailLayout?.dimensionTables ?? []).reduce((total, table) => total + table.rows.length, 0);
       if (drawingOnly.has(blade.id)) {
         expect(count, blade.id).toBe(0);
