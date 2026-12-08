@@ -3,7 +3,7 @@ name: Check the production site candidate
 on:
   push:
     branches: [cloudflare-production, cloudflare-production-new-account]
-    tags: ['sureay-production-candidate-*']
+    tags: ['sureay-production-candidate-*', 'sureay-production-release-*']
 
 permissions:
   contents: read
@@ -12,11 +12,14 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    concurrency:
+      group: production-check-${{ startsWith(github.ref, 'refs/tags/sureay-production-release-') && 'release' || github.ref }}
+      cancel-in-progress: false
     env:
       WRANGLER_SEND_METRICS: 'false'
     steps:
-      - name: Check that the candidate tag points to the new-account release branch
-        if: startsWith(github.ref, 'refs/tags/sureay-production-candidate-')
+      - name: Check that the tag points to the new-account release branch
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -44,7 +47,8 @@ jobs:
             echo "wrangler=$(command -v wrangler)" >> "$GITHUB_OUTPUT"
           '
       - name: Upload an inactive version to the production Worker
-        if: startsWith(github.ref, 'refs/tags/sureay-production-candidate-')
+        id: upload
+        if: github.ref_type == 'tag'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SUREAY_CANDIDATE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.SUREAY_CANDIDATE_UPLOAD_TOKEN }}
@@ -58,4 +62,40 @@ jobs:
           worker_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sureay-production"
           curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker_url/settings" |
             jq -e --arg db "$database_id" '.success and any(.result.bindings[]; .name == "INQUIRY_DB" and .type == "d1" and .id == $db)' >/dev/null
+          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/production-version.jsonl"
           "$WRANGLER" versions upload --config wrangler.production.jsonc --keep-vars --tag "${GITHUB_SHA:0:12}"
+          version_id=$(jq -ser '
+            map(select(.type == "version-upload" and .worker_name == "sureay-production"))
+            | select(length == 1) | .[0].version_id | strings
+            | select(test("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"))
+          ' "$WRANGLER_OUTPUT_FILE_PATH")
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+      - name: Deploy the verified version to 100% of production traffic
+        if: startsWith(github.ref, 'refs/tags/sureay-production-release-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SUREAY_CANDIDATE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SUREAY_CANDIDATE_UPLOAD_TOKEN }}
+          WRANGLER: ${{ steps.local_worker.outputs.wrangler }}
+          VERSION_ID: ${{ steps.upload.outputs.version_id }}
+        run: |
+          set -euo pipefail
+          branch_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/cloudflare-production-new-account" --jq '.object.sha')
+          test "$GITHUB_SHA" = "$branch_sha"
+          "$WRANGLER" versions deploy "${VERSION_ID}@100%" --config wrangler.production.jsonc --yes
+          echo "Deployed Worker version \`$VERSION_ID\` at 100% traffic." >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the production site serves the built application
+        if: startsWith(github.ref, 'refs/tags/sureay-production-release-')
+        run: |
+          set -euo pipefail
+          entry=$(grep -oE 'src="/assets/[^"]+\.js"' dist/public/index.html | sed -n '1p')
+          test -n "$entry"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 15 "https://sureay.com/?release=$GITHUB_SHA" -o "$RUNNER_TEMP/live-home.html" &&
+              grep -Fq "$entry" "$RUNNER_TEMP/live-home.html"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The site did not serve the entry script from this build: $entry"
+          exit 1
