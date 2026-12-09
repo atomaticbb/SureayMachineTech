@@ -6,6 +6,7 @@
 import { industrialBladeManufacturersArticle } from "./industrialBladeManufacturersArticle";
 import { mixerLinerMaterialArticle } from "./mixerLinerMaterialArticle";
 import { sicomaPolandShipmentArticle } from "./sicomaPolandShipmentArticle";
+import { wearPartsLaunchArticle } from "./wearPartsLaunchArticle";
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -76,6 +77,7 @@ export interface DispatchArticle {
 }
 
 export type DispatchAuthor =
+  | "Amelia"
   | "Eric"
   | "lynn"
   | "Xu Zhengnan"
@@ -87,6 +89,10 @@ interface DispatchAuthorInfo {
 }
 
 const DISPATCH_AUTHOR_INFO: Record<DispatchAuthor, DispatchAuthorInfo> = {
+  Amelia: {
+    title: "Delivery Manager",
+    bio: "Amelia is the Delivery Manager at Sureay.",
+  },
   "Sureay Machinery Technology": {
     title: "Mixer wear parts supplier",
     bio: "Sureay supplies cast liners, mixing blades, mixing arms and scrapers for concrete mixing plants. This guide combines our published product range with cited materials research and technical specifications.",
@@ -143,6 +149,7 @@ function sortDispatchesByDate(
 // ── Data ──────────────────────────────────────────────────────────────────────
 
 export const ALL_DISPATCHES: DispatchArticle[] = [
+  wearPartsLaunchArticle,
   industrialBladeManufacturersArticle,
   sicomaPolandShipmentArticle,
   mixerLinerMaterialArticle,
@@ -8340,6 +8347,7 @@ export const ALL_DISPATCHES: DispatchArticle[] = [
 export const SORTED_DISPATCHES = sortDispatchesByDate(ALL_DISPATCHES);
 
 const DISPATCH_AUTHOR_BY_ID: Record<string, DispatchAuthor> = {
+  [wearPartsLaunchArticle.id]: "Amelia",
   [industrialBladeManufacturersArticle.id]: "Eric",
   [sicomaPolandShipmentArticle.id]: "lynn",
   "concrete-mixer-liner-material-ni-hard-vs-high-chrome":

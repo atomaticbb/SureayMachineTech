@@ -25,12 +25,24 @@ import { useTranslation } from "@/lib/useTranslation";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+const INLINE_MARKUP = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+const INLINE_LINK = /^\[([^\]]+)\]\(([^)]+)\)$/;
+
+function inlinePlainText(text: string): string {
+  return text.replace(INLINE_MARKUP, token => {
+    const link = token.match(INLINE_LINK);
+    if (link) return inlinePlainText(link[1]);
+    const markerLength = token.startsWith("**") ? 2 : 1;
+    return inlinePlainText(token.slice(markerLength, -markerLength));
+  });
+}
+
 function renderInlineLinks(text: string): React.ReactNode {
-  const parts = text.split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  const parts = text.split(INLINE_MARKUP);
   if (parts.length === 1) return text;
 
   return parts.map((part, i) => {
-    const match = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    const match = part.match(INLINE_LINK);
     if (match) {
       if (/^https?:\/\//.test(match[2])) {
         return (
@@ -220,10 +232,10 @@ export default function NewsDetail() {
                   "@type": "FAQPage",
                   mainEntity: faqEntries.map(f => ({
                     "@type": "Question",
-                    name: f.question,
+                    name: inlinePlainText(f.question),
                     acceptedAnswer: {
                       "@type": "Answer",
-                      text: f.answer,
+                      text: inlinePlainText(f.answer),
                     },
                   })),
                 }),
@@ -751,11 +763,11 @@ export default function NewsDetail() {
                             key={qi}
                             className="border-l-[3px] border-[#001f4d]/20 pl-5"
                           >
-                            <p className="font-bold text-[18px] text-[#001f4d] mb-1.5">
-                              {item.question}
-                            </p>
+                            <h3 className="font-bold text-[18px] text-[#001f4d] mb-1.5">
+                              {renderInlineLinks(item.question)}
+                            </h3>
                             <p className="text-[16px] text-slate-600 leading-relaxed">
-                              {item.answer}
+                              {renderInlineLinks(item.answer)}
                             </p>
                           </div>
                         ))}
