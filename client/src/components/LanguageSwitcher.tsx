@@ -23,7 +23,6 @@ import BR from "country-flag-icons/react/3x2/BR";
 import TR from "country-flag-icons/react/3x2/TR";
 import {
   getPageLanguages,
-  isEnglishOnlyProductPath,
   localizedPath,
   stripLangPrefix,
   type Lang,
@@ -52,7 +51,10 @@ interface Props {
   onSelect?: () => void;
 }
 
-export default function LanguageSwitcher({ variant = "light", onSelect }: Props) {
+export default function LanguageSwitcher({
+  variant = "light",
+  onSelect,
+}: Props) {
   const { t, lang: currentLang } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -68,15 +70,8 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
       ? stripLangPrefix(window.location.pathname)
       : "/";
 
-  // English-only sections — language switcher links must not add a prefix;
-  // they point to the English canonical URL instead. Mirrors the
-  // isEnglishOnly grouping in SEO.tsx (news, legal pages).
-  const isNewsPath =
-    canonicalPath === "/news" || canonicalPath.startsWith("/news/");
-  const isLegalPath =
-    canonicalPath === "/privacy-policy" || canonicalPath === "/terms";
-  const isEnglishOnlyPath =
-    isNewsPath || isLegalPath || isEnglishOnlyProductPath(canonicalPath);
+  const languages = getPageLanguages(canonicalPath);
+  const isEnglishOnlyPath = languages.length === 1 && languages[0] === "en";
 
   // Close on outside click.
   useEffect(() => {
@@ -91,16 +86,20 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
   }, [open]);
 
   if (variant === "mobile") {
-    const languages: Lang[] = isEnglishOnlyPath
-      ? ["en"]
-      : getPageLanguages(canonicalPath);
-    const suffix = typeof window === "undefined"
-      ? ""
-      : window.location.search + window.location.hash;
+    const suffix =
+      typeof window === "undefined"
+        ? ""
+        : window.location.search + window.location.hash;
     const currentLanguage = (
       <>
-        <Globe aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.6} />
-        <span lang={currentLang} translate="no">{currentLabel}</span>
+        <Globe
+          aria-hidden="true"
+          className="size-[18px] shrink-0"
+          strokeWidth={1.6}
+        />
+        <span lang={currentLang} translate="no">
+          {currentLabel}
+        </span>
       </>
     );
 
@@ -109,7 +108,7 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
         ref={rootRef}
         data-testid="language-switcher"
         data-current-lang={currentLang}
-        className="text-[#243d52]"
+        className="font-sans text-[#243d52]"
         onKeyDown={event => {
           if (event.key === "Escape" && open) {
             event.stopPropagation();
@@ -155,12 +154,18 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
                     data-lang={lang}
                     aria-current={lang === currentLang ? "page" : undefined}
                     onClick={onSelect}
-                    className={`flex min-h-11 items-center justify-between gap-2 px-3 text-[15px] hover:bg-slate-50 ${
-                      lang === currentLang ? "bg-slate-100 font-medium text-[#001f4d]" : "font-normal"
+                    className={`flex min-h-11 items-center justify-between gap-2 px-3 text-[16px] leading-6 tracking-normal hover:bg-slate-50 ${
+                      lang === currentLang
+                        ? "bg-slate-100 font-semibold text-[#001f4d]"
+                        : "font-normal"
                     }`}
                   >
-                    <bdi dir={lang === "ar" ? "rtl" : "ltr"}>{LANG_META[lang].label}</bdi>
-                    {lang === currentLang && <Check aria-hidden="true" className="size-4 shrink-0" />}
+                    <bdi dir={lang === "ar" ? "rtl" : "ltr"}>
+                      {LANG_META[lang].label}
+                    </bdi>
+                    {lang === currentLang && (
+                      <Check aria-hidden="true" className="size-4 shrink-0" />
+                    )}
                   </a>
                 </li>
               ))}
@@ -177,7 +182,7 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
       ref={rootRef}
       data-testid="language-switcher"
       data-current-lang={currentLang}
-      className="relative"
+      className="relative font-sans"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
     >
@@ -185,7 +190,7 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Choose language"
+        aria-label={t("common.chooseLanguage")}
         className={`flex items-center gap-1.5 px-2 py-1 transition-colors cursor-pointer ${
           open ? "text-[#003366]" : "text-muted-foreground hover:text-[#003366]"
         }`}
@@ -210,7 +215,7 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
             style={{ transformOrigin: "top" }}
             className="absolute right-0 top-full mt-1.5 min-w-[180px] py-1 z-50 bg-white border border-slate-200 shadow-none"
           >
-            {getPageLanguages(canonicalPath).map(lang => {
+            {languages.map(lang => {
               const isCurrent = lang === currentLang;
               const href = isEnglishOnlyPath
                 ? canonicalPath
@@ -222,10 +227,10 @@ export default function LanguageSwitcher({ variant = "light", onSelect }: Props)
                     href={href}
                     hrefLang={lang}
                     data-lang={lang}
-                    className={`flex items-center gap-3 px-4 py-2.5 text-[16px] font-medium transition-colors border-l-2 ${
+                    className={`flex items-center gap-3 px-4 py-2.5 text-[16px] leading-6 tracking-normal transition-colors border-l-2 ${
                       isCurrent
-                        ? "border-[#001f4d] bg-slate-50 text-[#001f4d] font-bold"
-                        : "border-transparent text-muted-foreground hover:border-[#001f4d] hover:bg-slate-50 hover:text-[#003366]"
+                        ? "border-[#001f4d] bg-slate-50 text-[#001f4d] font-semibold"
+                        : "border-transparent font-normal text-muted-foreground hover:border-[#001f4d] hover:bg-slate-50 hover:text-[#003366]"
                     }`}
                   >
                     <Flag className="w-5 h-auto flex-shrink-0" />

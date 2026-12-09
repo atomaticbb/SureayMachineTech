@@ -43,6 +43,7 @@ const CANONICAL_ROUTES: string[] = [
   "/",
   "/products",
   "/about",
+  "/capabilities",
   "/contact",
   "/custom",
   "/plastic-industry",
@@ -57,9 +58,7 @@ const CANONICAL_ROUTES: string[] = [
   // dynamic product pages — derived from static blade data
   ...bladeDetailPages.map(b => `/products/${b.id}`),
   // dynamic category aggregation pages — derived from static category metadata
-  ...BLADE_CATEGORIES.map(
-    c => `/categories/${c.slug}`
-  ),
+  ...BLADE_CATEGORIES.map(c => `/categories/${c.slug}`),
   // mixer wear parts: overview + 2 categories + 11 products (multilingual)
   "/mixer-wear-parts",
   ...mixerCategories.map(c => c.link),

@@ -4,7 +4,6 @@ import { useLang } from "@/contexts/LangContext";
 import {
   getPageLanguages,
   DEFAULT_LANG,
-  isEnglishOnlyProductPath,
   localizedPath,
   type Lang,
 } from "@/lib/i18n";
@@ -121,17 +120,10 @@ export default function SEO({
   const lang = useLang();
   const fullTitle = exactTitle ? title.trim() : normalizeTitle(title);
 
-  // English-only sections — no language prefix or multilingual hreflang.
-  // News, Privacy Policy, and Terms exist only in English, as do product
-  // pages whose translations have not shipped yet.
-  const isNewsPath =
-    canonicalUrl === "/news" || (canonicalUrl?.startsWith("/news/") ?? false);
-  const isLegalPath =
-    canonicalUrl === "/privacy-policy" || canonicalUrl === "/terms";
-  const isUntranslatedProduct = canonicalUrl
-    ? isEnglishOnlyProductPath(canonicalUrl)
-    : false;
-  const isEnglishOnly = isNewsPath || isLegalPath || isUntranslatedProduct;
+  // Use the published page languages for canonical and alternate URLs.
+  const pageLanguages = canonicalUrl ? getPageLanguages(canonicalUrl) : [];
+  const isEnglishOnly =
+    pageLanguages.length === 1 && pageLanguages[0] === DEFAULT_LANG;
 
   // Canonical for the CURRENT page (lang-localized). Callers pass the
   // language-agnostic canonical (e.g. "/products/granulator-blades") and
@@ -144,7 +136,7 @@ export default function SEO({
   // English-only sections (news, legal) are excluded: no localized variants.
   const hreflangs =
     canonicalUrl && !isEnglishOnly
-      ? getPageLanguages(canonicalUrl).map(altLang => ({
+      ? pageLanguages.map(altLang => ({
           lang: altLang,
           href: abs(localizedPath(canonicalUrl, altLang)),
         }))
@@ -289,14 +281,15 @@ export default function SEO({
       {hreflangs.map(({ lang: alt, href }) => (
         <link key={alt} rel="alternate" hrefLang={alt} href={href} />
       ))}
-      {canonicalUrl && !isEnglishOnly &&
-        getPageLanguages(canonicalUrl).includes(DEFAULT_LANG) && (
-        <link
-          rel="alternate"
-          hrefLang="x-default"
-          href={abs(localizedPath(canonicalUrl, DEFAULT_LANG))}
-        />
-      )}
+      {canonicalUrl &&
+        !isEnglishOnly &&
+        pageLanguages.includes(DEFAULT_LANG) && (
+          <link
+            rel="alternate"
+            hrefLang="x-default"
+            href={abs(localizedPath(canonicalUrl, DEFAULT_LANG))}
+          />
+        )}
 
       {/* Open Graph */}
       <meta property="og:type" content={productData ? "product" : ogType} />

@@ -11,6 +11,7 @@ import {
   parseLangFromPath,
   stripLangPrefix,
   localizedPath,
+  getPageLanguages,
 } from "./i18n";
 
 describe("SUPPORTED_LANGS / DEFAULT_LANG / LANG_PREFIXES", () => {
@@ -132,7 +133,10 @@ describe("parseLangFromPath", () => {
 
   it("extracts Arabic (RTL) language", () => {
     expect(parseLangFromPath("/ar")).toEqual({ lang: "ar", base: "/ar" });
-    expect(parseLangFromPath("/ar/products")).toEqual({ lang: "ar", base: "/ar" });
+    expect(parseLangFromPath("/ar/products")).toEqual({
+      lang: "ar",
+      base: "/ar",
+    });
   });
 
   it("does NOT match unknown two-letter codes", () => {
@@ -218,6 +222,7 @@ describe("round-trip: parse ∘ localize is consistent", () => {
     "/categories/slitter-knives",
     "/plastic-industry",
     "/about",
+    "/capabilities",
     "/contact",
     "/news",
     "/news/some-article",
@@ -233,4 +238,22 @@ describe("round-trip: parse ∘ localize is consistent", () => {
       });
     }
   }
+});
+
+describe("company page language availability", () => {
+  it("offers every published locale on both company pages", () => {
+    for (const lang of PUBLISHED_LANGS) {
+      for (const page of ["/about", "/capabilities"]) {
+        expect(getPageLanguages(localizedPath(page, lang))).toEqual(
+          PUBLISHED_LANGS
+        );
+      }
+    }
+  });
+
+  it("keeps news and legal pages English-only", () => {
+    for (const page of ["/news", "/news/launch", "/terms", "/privacy-policy"]) {
+      expect(getPageLanguages(page)).toEqual([DEFAULT_LANG]);
+    }
+  });
 });

@@ -17,7 +17,10 @@ export const SUPPORTED_LANGS = [
 ] as const;
 export type Lang = (typeof SUPPORTED_LANGS)[number];
 
-import { getCategoryRedirect, isRetiredProductPath } from "../../../shared/catalog-routing";
+import {
+  getCategoryRedirect,
+  isRetiredProductPath,
+} from "../../../shared/catalog-routing";
 
 export const DEFAULT_LANG: Lang = "en";
 
@@ -120,9 +123,12 @@ export function getPageLanguages(path: string): Lang[] {
   const clean = stripLangPrefix(path);
   if (getCategoryRedirect(clean) || isRetiredProductPath(clean)) return [];
   if (
-    clean === "/news" || clean.startsWith("/news/") ||
-    clean === "/privacy-policy" || clean === "/terms" ||
+    clean === "/news" ||
+    clean.startsWith("/news/") ||
+    clean === "/privacy-policy" ||
+    clean === "/terms" ||
     isEnglishOnlyProductPath(clean)
-  ) return [DEFAULT_LANG];
+  )
+    return [DEFAULT_LANG];
   return [...PUBLISHED_LANGS];
 }

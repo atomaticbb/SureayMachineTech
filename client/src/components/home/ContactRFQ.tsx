@@ -1,19 +1,6 @@
-import { useRef, useState } from "react";
-import Link from "@/components/common/SiteLink";
 import InquiryForm from "@/components/common/InquiryForm";
-import { createInquirySubmission } from "@/api/contact";
 import { useTranslation } from "@/lib/useTranslation";
-import { gtagEvent, trackLead } from "@/lib/gtag";
-
-const ACCEPTED_EXTS = ".pdf,.dxf,.dwg,.step,.stp,.jpg,.jpeg,.png,.webp,.gif";
-const MAX_FILE_MB = 15;
-
-function fmtSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
+import { gtagEvent } from "@/lib/gtag";
 export default function ContactRFQ({
   productName,
   messagePlaceholder,
@@ -29,108 +16,14 @@ export default function ContactRFQ({
   eventCategory?: string;
   hideIntro?: boolean;
 } = {}) {
-  const { t, lang } = useTranslation();
-  const [submitted, setSubmitted] = useState<"accepted" | "queued" | "saved" | null>(null);
-  const [loading, setLoading] = useState(false);
-  const submittingRef = useRef(false);
-  const [submitInquiry] = useState(createInquirySubmission);
-  const [error, setError] = useState("");
-  const [attachment, setAttachment] = useState<File | null>(null);
-  const [dragOver, setDragOver] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // ── File helpers ─────────────────────────────────────────────────────────
-  const applyFile = (file: File | null | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_FILE_MB * 1024 * 1024) {
-      setError(`File exceeds ${MAX_FILE_MB} MB limit.`);
-      return;
-    }
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (
-      ![
-        "pdf",
-        "dxf",
-        "dwg",
-        "step",
-        "stp",
-        "jpg",
-        "jpeg",
-        "png",
-        "webp",
-        "gif",
-      ].includes(ext)
-    ) {
-      setError(
-        "Invalid file type. Accepted: .pdf .dxf .dwg .step .stp .jpg .jpeg .png .webp .gif"
-      );
-      return;
-    }
-    setError("");
-    setAttachment(file);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    applyFile(e.target.files?.[0]);
-    e.target.value = "";
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragOver(false);
-    applyFile(e.dataTransfer.files?.[0]);
-  };
-
-  // ── Submit ────────────────────────────────────────────────────────────────
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (submittingRef.current) return;
-    submittingRef.current = true;
-    setLoading(true);
-    setError("");
-
-    const raw = new FormData(e.currentTarget);
-    const requirements = raw.get("message") as string;
-    const email = raw.get("email") as string;
-
-    try {
-      const result = await submitInquiry(
-        { email, message: requirements, productName },
-        attachment
-      );
-      trackLead(
-        { email },
-        {
-          event_category: eventCategory,
-          form_location: formLocation,
-          ...(productName ? { product_name: productName } : {}),
-        }
-      );
-      setSubmitted(
-        result.data?.deliveryStatus ?? (result.data?.emailSent === false ? "saved" : "accepted")
-      );
-      setAttachment(null);
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message
-          ? err.message
-          : "Submission failed. Please try again."
-      );
-    } finally {
-      submittingRef.current = false;
-      setLoading(false);
-    }
-  }
-
+  const { t } = useTranslation();
   return (
-    <section id="contact" className="site-section home-section py-16 lg:py-24 bg-white">
+    <section
+      id="contact"
+      className="site-section home-section py-16 lg:py-24 bg-white"
+    >
       <div className="home-content max-w-7xl mx-auto px-6 sm:px-8">
         <div className={hideIntro ? "mb-5 lg:mb-6" : "mb-10 lg:mb-14"}>
-          {lang !== "en" && (
-            <p className="text-muted-foreground font-bold text-xs  tracking-[0.3em] mb-3">
-              {t("contact.section.eyebrow")}
-            </p>
-          )}
           <h2 className="home-section-title font-black text-2xl md:text-3xl lg:text-[38px] text-[#003366] tracking-tight leading-[1.05]">
             {t("contact.section.title")}
           </h2>
@@ -278,248 +171,17 @@ export default function ContactRFQ({
           </div>
 
           {/* Right: Quote form */}
-          <div className={`bg-white border border-slate-200 rounded-none flex flex-col ${lang === "en" ? "p-4 sm:p-6 shadow-sm" : "p-8 shadow-none"}`}>
-            <h3 className={`home-contact-subheading font-black text-2xl text-[#003366] tracking-tight leading-[1.05] ${lang === "en" ? "mb-3" : hideIntro ? "mb-6" : "mb-1"}`}>
+          <div className="bg-white border border-slate-200 rounded-none flex flex-col p-4 sm:p-6 shadow-sm">
+            <h3 className="home-contact-subheading font-black text-2xl text-[#003366] tracking-tight leading-[1.05] mb-3">
               {t("contact.form.title")}
             </h3>
-            {lang !== "en" && !hideIntro && (
-              <p className="text-sm text-slate-600 mb-6">
-                {t("contact.form.subtitle")}
-              </p>
-            )}
 
-            {lang === "en" ? (
-              <InquiryForm
-                productName={productName}
-                messagePlaceholder={messagePlaceholder}
-                formLocation={formLocation}
-                eventCategory={eventCategory}
-              />
-            ) : submitted ? (
-              /* ── Success state ─────────────────────────────────────── */
-              <div role="status" className="flex-1 flex flex-col items-center justify-center gap-5 py-10 text-center">
-                <div className="w-14 h-14 bg-[#003366] flex items-center justify-center flex-shrink-0">
-                  <svg
-                    className="w-7 h-7 text-white"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2.5}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <p className="font-black text-[14px] text-[#003366]  tracking-[0.25em] mb-2">
-                    {submitted !== "accepted"
-                      ? t("contact.form.savedOnly.eyebrow")
-                      : t("contact.form.success.eyebrow")}
-                  </p>
-                  <p className="font-black text-2xl text-[#001f4d]  tracking-tight leading-tight mb-3">
-                    {submitted === "saved"
-                      ? t("contact.form.savedOnly.title")
-                      : t("contact.form.success.title")}
-                  </p>
-                  {submitted !== "queued" && (
-                    <p className="text-description text-muted-foreground leading-relaxed max-w-xs mx-auto">
-                      {submitted === "saved"
-                        ? t("contact.form.savedOnly.body")
-                        : t("contact.form.success.body")}
-                    </p>
-                  )}
-                  {submitted === "saved" && (
-                    <p className="text-xs text-[#003366] leading-relaxed max-w-xs mx-auto mt-3 font-semibold">
-                      {t("contact.form.savedOnly.urgent")}
-                    </p>
-                  )}
-                </div>
-                <div className="w-full border-t border-slate-100 pt-5">
-                  <p className="font-mono text-[12px] text-muted-foreground  tracking-[0.25em]">
-                    ■ ISO 9001:2015 · CMM VERIFIED · OEM GRADE
-                  </p>
-                </div>
-              </div>
-            ) : (
-              /* ── Form ──────────────────────────────────────────────── */
-              <form
-                onSubmit={handleSubmit}
-                aria-busy={loading}
-                className="flex-1 flex flex-col gap-4"
-              >
-                {productName && (
-                  <div className="flex items-center gap-3 px-4 py-2.5 border border-[#001f4d]/20 bg-[#001f4d]/5">
-                    <span className="font-mono text-[12px] text-[#001f4d]  tracking-widest font-black flex-shrink-0">
-                      {t("contact.form.productLabel")}
-                    </span>
-                    <span className="font-bold text-sm text-[#001f4d] truncate">
-                      {productName}
-                    </span>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-semibold text-slate-800  tracking-wider mb-1.5">
-                    {t("contact.form.emailLabel")} *
-                  </label>
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder={t("contact.form.emailPlaceholder")}
-                    className="w-full px-3 py-3 min-h-[48px] border border-slate-200 rounded-none text-sm focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]/20 transition-all"
-                    required
-                  />
-                </div>
-
-                <div className="flex-1">
-                  <label className="block text-sm font-semibold text-slate-800  tracking-wider mb-1.5">
-                    {t("contact.form.messageLabel")} *
-                  </label>
-                  <textarea
-                    id="rfq-message"
-                    rows={4}
-                    name="message"
-                    maxLength={1000}
-                    placeholder={
-                      messagePlaceholder ?? t("contact.form.messagePlaceholder")
-                    }
-                    className="w-full px-3 py-2.5 border border-slate-200 rounded-none text-sm focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]/20 transition-all resize-none"
-                    required
-                  />
-                </div>
-
-                {/* ── CAD / Technical Drawing Upload ────────────────── */}
-                <div>
-                  <label className="block text-sm font-semibold text-slate-800  tracking-wider mb-1.5">
-                    {t("contact.form.cadLabel")}{" "}
-                    <span className="text-muted-foreground normal-case tracking-normal font-normal">
-                      ({t("common.optional")} · max {MAX_FILE_MB} MB)
-                    </span>
-                  </label>
-
-                  {/* Hidden native file input */}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ACCEPTED_EXTS}
-                    onChange={handleFileChange}
-                    className="hidden"
-                    aria-label="Attach CAD or technical drawing"
-                  />
-
-                  {attachment ? (
-                    /* ── File selected ─────────────────────────────── */
-                    <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-[#003366] bg-[#003366]/5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <svg
-                          className="w-4 h-4 flex-shrink-0 text-[#003366]"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"
-                          />
-                        </svg>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#003366] truncate">
-                            {attachment.name}
-                          </p>
-                          <p className="text-[12px] text-muted-foreground">
-                            {fmtSize(attachment.size)} ·{" "}
-                            {attachment.name.split(".").pop()?.toUpperCase()}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setAttachment(null)}
-                        className="flex-shrink-0 text-[12px] font-bold text-muted-foreground hover:text-red-600  tracking-widest transition-colors"
-                        aria-label={t("common.remove")}
-                      >
-                        {t("common.remove")}
-                      </button>
-                    </div>
-                  ) : (
-                    /* ── Drop / click zone ─────────────────────────── */
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => fileInputRef.current?.click()}
-                      onKeyDown={e =>
-                        e.key === "Enter" && fileInputRef.current?.click()
-                      }
-                      onDragOver={e => {
-                        e.preventDefault();
-                        setDragOver(true);
-                      }}
-                      onDragLeave={() => setDragOver(false)}
-                      onDrop={handleDrop}
-                      className={`flex items-center gap-3 px-4 py-3 border-2 border-dashed cursor-pointer transition-colors ${
-                        dragOver
-                          ? "border-[#003366] bg-slate-50"
-                          : "border-slate-200 hover:border-[#003366] hover:bg-slate-50"
-                      }`}
-                    >
-                      <svg
-                        className="w-4 h-4 flex-shrink-0 text-muted-foreground"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                        />
-                      </svg>
-                      <div>
-                        <p className="text-xs font-bold text-slate-600  tracking-wide">
-                          {t("contact.form.cadDropZoneTitle")}
-                        </p>
-                        <p className="text-[12px] text-muted-foreground mt-0.5">
-                          {t("contact.form.cadDropZoneHint")}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  <p className="text-[12px] text-muted-foreground leading-snug mt-1.5">
-                    {t("contact.form.ipNotice")}{" "}
-                    <Link href="/terms#products-quotations" asChild>
-                      <a className="underline hover:text-[#003366]">
-                        {t("contact.form.ipNoticeLinkLabel")}
-                      </a>
-                    </Link>
-                  </p>
-                </div>
-
-                {error && (
-                  <p className="text-xs font-bold text-red-600  tracking-wide border border-red-200 bg-red-50 px-3 py-2">
-                    ✕ {error}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-[#003366] border border-[#003366] hover:bg-white hover:text-[#003366] disabled:opacity-60 disabled:cursor-not-allowed text-white py-4 min-h-[48px] font-black text-sm  tracking-widest transition-all duration-300 rounded-none shadow-none"
-                >
-                  {loading
-                    ? t("common.sending")
-                    : t("contact.form.submitButton")}
-                </button>
-                <p className="text-xs text-muted-foreground text-center">
-                  {t("contact.form.privacyNote")}
-                </p>
-              </form>
-            )}
+            <InquiryForm
+              productName={productName}
+              messagePlaceholder={messagePlaceholder}
+              formLocation={formLocation}
+              eventCategory={eventCategory}
+            />
           </div>
         </div>
       </div>

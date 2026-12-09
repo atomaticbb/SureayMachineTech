@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Check, Paperclip, Upload } from "lucide-react";
 import type { ContactSubmissionResponse } from "@shared/types";
 import { ContactFormSchema } from "@shared/validators/contact";
+import { useTranslation } from "@/lib/useTranslation";
 import { trackLead } from "@/lib/gtag";
 import { createInquirySubmission } from "@/api/contact";
 
@@ -21,7 +22,7 @@ const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const FIELDS = [
   {
     name: "firstName",
-    label: "First Name",
+    labelKey: "inquiry.firstName",
     type: "text",
     autoComplete: "given-name",
     required: true,
@@ -29,7 +30,7 @@ const FIELDS = [
   },
   {
     name: "lastName",
-    label: "Last Name",
+    labelKey: "inquiry.lastName",
     type: "text",
     autoComplete: "family-name",
     required: true,
@@ -37,7 +38,7 @@ const FIELDS = [
   },
   {
     name: "email",
-    label: "Email",
+    labelKey: "inquiry.email",
     type: "email",
     autoComplete: "email",
     required: true,
@@ -45,7 +46,7 @@ const FIELDS = [
   },
   {
     name: "phone",
-    label: "Phone Number",
+    labelKey: "inquiry.phone",
     type: "tel",
     autoComplete: "tel",
     required: false,
@@ -53,7 +54,7 @@ const FIELDS = [
   },
   {
     name: "company",
-    label: "Company Name",
+    labelKey: "inquiry.company",
     type: "text",
     autoComplete: "organization",
     required: false,
@@ -70,10 +71,11 @@ interface InquiryFormProps {
 
 export default function InquiryForm({
   productName,
-  messagePlaceholder = "Tell us the part or machine model, quantity and any material or delivery requirements.",
+  messagePlaceholder,
   formLocation = "homepage_bottom",
   eventCategory = "homepage_rfq",
 }: InquiryFormProps) {
+  const { t, lang } = useTranslation();
   const id = useId();
   const [submitInquiry] = useState(createInquirySubmission);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -89,14 +91,12 @@ export default function InquiryForm({
     if (!file) return;
     setInvalidField("");
     if (file.size > MAX_FILE_BYTES) {
-      setError("Please choose a file no larger than 15 MB.");
+      setError(t("inquiry.fileSizeError"));
       return;
     }
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-      setError(
-        "Please upload a PDF, CAD drawing (DXF, DWG, STEP, STP) or image (JPG, PNG, WebP, GIF)."
-      );
+      setError(t("inquiry.fileTypeError"));
       return;
     }
     setAttachment(file);
@@ -121,7 +121,18 @@ export default function InquiryForm({
     if (!validation.success) {
       const issue = validation.error.issues[0];
       const field = String(issue.path[0] ?? "");
-      setError(issue.message);
+      setError(
+        field === "email"
+          ? t("inquiry.emailError")
+          : t("inquiry.fieldError").replace(
+              "{field}",
+              t(
+                field === "message"
+                  ? "contact.form.messageLabel"
+                  : `inquiry.${field}`
+              )
+            )
+      );
       setInvalidField(field);
       const control = form.elements.namedItem(field);
       if (control instanceof HTMLElement) control.focus();
@@ -146,9 +157,9 @@ export default function InquiryForm({
       );
     } catch (cause) {
       setError(
-        cause instanceof Error && cause.message
+        lang === "en" && cause instanceof Error && cause.message
           ? cause.message
-          : "We couldn't send your inquiry. Please try again."
+          : t("inquiry.sendError")
       );
     } finally {
       submitting.current = false;
@@ -158,7 +169,8 @@ export default function InquiryForm({
 
   if (result) {
     const savedOnly =
-      result.data?.emailSent === false && result.data.deliveryStatus !== "queued";
+      result.data?.emailSent === false &&
+      result.data.deliveryStatus !== "queued";
     return (
       <div
         role="status"
@@ -166,13 +178,16 @@ export default function InquiryForm({
       >
         <Check className="size-8 text-navy" aria-hidden="true" />
         <h3 className="text-2xl font-semibold text-navy">
-          Thank you for your inquiry.
+          {t("inquiry.successTitle")}
         </h3>
         <p className="max-w-prose text-description leading-relaxed text-slate-600">
-          {result.data?.deliveryStatus === "queued" && "Your inquiry has been saved. "}
-          {savedOnly
-            ? "Your inquiry has been saved. If it is urgent, please email lynn@sureay.com or contact us on WhatsApp."
-            : "Our team will review your requirements and get back to you."}
+          {result.data?.deliveryStatus === "queued" && (
+            <>
+              {t("contact.form.savedOnly.eyebrow")}
+              {". "}
+            </>
+          )}
+          {savedOnly ? t("inquiry.savedBody") : t("inquiry.successBody")}
         </p>
       </div>
     );
@@ -186,13 +201,15 @@ export default function InquiryForm({
   return (
     <form
       onSubmit={handleSubmit}
-      aria-label="Request a quote"
+      aria-label={t("contact.form.title")}
       aria-busy={loading}
       className="grid gap-3"
     >
       {productName && (
-        <p className="border-l-2 border-navy bg-slate-50 px-3 py-2 text-[14px] leading-5 text-navy">
-          <span className="font-semibold">Product: </span>
+        <p className="border-s-2 border-navy bg-slate-50 px-3 py-2 text-[14px] leading-5 text-navy">
+          <span className="font-semibold">
+            {t("contact.form.productLabel")}:{" "}
+          </span>
           {productName}
         </p>
       )}
@@ -203,7 +220,7 @@ export default function InquiryForm({
             className={field.name === "email" ? "col-span-2" : "min-w-0"}
           >
             <label htmlFor={`${id}-${field.name}`} className={labelClass}>
-              {field.label}
+              {t(field.labelKey)}
               {field.required && <span aria-hidden="true"> *</span>}
             </label>
             <input
@@ -224,7 +241,7 @@ export default function InquiryForm({
       </div>
       <div>
         <label htmlFor={`${id}-message`} className={labelClass}>
-          What do you need? <span aria-hidden="true">*</span>
+          {t("contact.form.messageLabel")} <span aria-hidden="true">*</span>
         </label>
         <textarea
           id={`${id}-message`}
@@ -232,7 +249,7 @@ export default function InquiryForm({
           required
           maxLength={1000}
           rows={4}
-          placeholder={messagePlaceholder}
+          placeholder={messagePlaceholder ?? t("inquiry.messagePlaceholder")}
           aria-invalid={invalidField === "message" || undefined}
           aria-describedby={
             invalidField === "message" ? `${id}-error` : undefined
@@ -248,7 +265,7 @@ export default function InquiryForm({
           accept={ACCEPTED_EXTENSIONS.map(extension => `.${extension}`).join(
             ","
           )}
-          aria-label="Upload a drawing or photo"
+          aria-label={t("inquiry.upload")}
           className="hidden"
           onChange={event => {
             selectFile(event.target.files?.[0]);
@@ -271,7 +288,7 @@ export default function InquiryForm({
               setDragOver(false);
               selectFile(event.dataTransfer.files[0]);
             }}
-            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left hover:bg-slate-50"
+            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-start hover:bg-slate-50"
           >
             {attachment ? (
               <Paperclip
@@ -286,12 +303,12 @@ export default function InquiryForm({
             )}
             <span className="min-w-0">
               <span className="block truncate text-[14px] font-semibold leading-5 text-navy">
-                {attachment ? attachment.name : "Upload a drawing or photo"}
+                {attachment ? attachment.name : t("inquiry.upload")}
               </span>
               <span className="block text-[12px] leading-4 text-slate-600">
                 {attachment
-                  ? `${(attachment.size / 1024).toFixed(0)} KB · Click to replace`
-                  : "Optional · PDF, CAD or image · Max 15 MB"}
+                  ? `${(attachment.size / 1024).toFixed(0)} KB · ${t("inquiry.replace")}`
+                  : t("inquiry.uploadHint")}
               </span>
             </span>
           </button>
@@ -304,7 +321,7 @@ export default function InquiryForm({
               }}
               className="min-h-11 shrink-0 px-3 text-[14px] font-semibold text-navy underline underline-offset-4"
             >
-              Remove
+              {t("inquiry.remove")}
             </button>
           )}
         </div>
@@ -323,23 +340,22 @@ export default function InquiryForm({
         disabled={loading}
         className="min-h-11 w-full bg-navy px-6 py-2 text-[16px] font-semibold text-white transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
       >
-        {loading ? "Sending…" : "Submit inquiry"}
+        {loading ? t("inquiry.sending") : t("inquiry.submit")}
       </button>
       <p className="text-[12px] leading-4 text-slate-600">
-        Your drawings remain your IP. We use your details to respond to your
-        inquiry.{" "}
+        {t("inquiry.privacyNotice")}{" "}
         <a
           href="/terms#products-quotations"
           className="text-navy underline underline-offset-2"
         >
-          Terms
+          {t("inquiry.terms")}
         </a>
         {" · "}
         <a
           href="/privacy-policy"
           className="text-navy underline underline-offset-2"
         >
-          Privacy
+          {t("inquiry.privacy")}
         </a>
       </p>
     </form>

@@ -12,7 +12,6 @@ import AuthorityCarousel from "@/components/home/AuthorityCarousel";
 import TabEcosystem from "@/components/home/TabEcosystem";
 import ContactRFQ from "@/components/home/ContactRFQ";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
-
 // Below-the-fold sections — lazy-loaded to cut the homepage's eager
 // modulepreload chunks. scripts/prerender.ts waits for the
 // data-lazy-ready="home" marker (rendered only once this Suspense
@@ -38,16 +37,14 @@ const NewsGrid = lazyWithRetry(
   () => import("@/components/home/NewsGrid"),
   "home-news-grid"
 );
-
 const WEBSITE_LD = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "WebSite",
   url: "https://sureay.com",
   name: "Sureay Machinery Technology",
 });
-
 export default function Home() {
-  const { lang, t } = useTranslation();
+  const { t, lang } = useTranslation();
   const featuredList = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -55,7 +52,9 @@ export default function Home() {
     itemListElement: FEATURED_PRODUCTS.map((product, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      name: getBladeById(product.href.replace("/products/", ""), lang)?.name ?? product.name,
+      name:
+        getBladeById(product.href.replace("/products/", ""), lang)?.name ??
+        product.name,
       url: "https://sureay.com" + localizedPath(product.href, lang),
     })),
   }).replace(/</g, "\\u003c");
@@ -65,7 +64,6 @@ export default function Home() {
   // fallback is only here because every PageSEO field is optional.
   const pageSeo = getSEO("home", lang);
   const enHome = EN_SEO.home;
-
   return (
     <>
       <SEO
@@ -73,7 +71,6 @@ export default function Home() {
         description={pageSeo.description || enHome.description || ""}
         canonicalUrl="/"
         keywords={pageSeo.keywords || enHome.keywords}
-        preloadImage={lang === "en" ? undefined : "/images/hero/homehero.webp"}
       />
       {/* Rendered outside <Helmet> to avoid React 19 script-hoisting interference */}
       <script
@@ -85,7 +82,7 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: featuredList }}
       />
 
-      <div className={`min-h-screen ${lang === "en" ? "english-home bg-white pt-[74px]" : "bg-slate-50 pt-[68px]"}`}>
+      <div className="min-h-screen english-home bg-white pt-[74px]">
         <Navbar />
         <main>
           <HomeHero />
@@ -100,7 +97,7 @@ export default function Home() {
             {/* Prerender-readiness marker — see scripts/prerender.ts */}
             <div data-lazy-ready="home" hidden />
           </Suspense>
-          <ContactRFQ hideIntro={lang === "en"} />
+          <ContactRFQ hideIntro />
         </main>
         <Footer />
       </div>

@@ -162,9 +162,16 @@ export default function Footer() {
             <ul className="space-y-2">
               <li>
                 <Link href="/about" className={LINK}>
-                  {t("footer.aboutSureay")}
+                  {t("nav.about")}
                 </Link>
               </li>
+              {
+                <li>
+                  <Link href="/capabilities" className={LINK}>
+                    {t("nav.capabilities")}
+                  </Link>
+                </li>
+              }
               <li>
                 <Link href="/news" className={LINK}>
                   {t("nav.news")}
@@ -222,7 +229,9 @@ export default function Footer() {
             <button
               type="button"
               className="min-h-11 text-white underline underline-offset-4"
-              onClick={() => window.dispatchEvent(new Event("sureay:cookie-settings"))}
+              onClick={() =>
+                window.dispatchEvent(new Event("sureay:cookie-settings"))
+              }
             >
               {t("cookieConsent.title")}
             </button>
@@ -232,10 +241,7 @@ export default function Footer() {
             >
               {t("footer.privacyPolicy")}
             </Link>
-            <Link
-              href="/terms"
-              className="hover:text-white transition-colors"
-            >
+            <Link href="/terms" className="hover:text-white transition-colors">
               {t("footer.terms")}
             </Link>
           </div>

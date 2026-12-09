@@ -340,6 +340,118 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://sureay.com/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/es/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/fr/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/ru/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/vi/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/ar/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/pt/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://sureay.com/tr/capabilities</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://sureay.com/fr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sureay.com/ru/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://sureay.com/vi/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://sureay.com/ar/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://sureay.com/pt/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://sureay.com/tr/capabilities"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sureay.com/capabilities"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://sureay.com/contact</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://sureay.com/contact"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://sureay.com/es/contact"/>
