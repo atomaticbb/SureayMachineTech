@@ -2,16 +2,13 @@
  * HomeTestimonials — Customer trust section
  * Left: label + headline + CTA. Right: 2 testimonial cards.
  */
-
 import { useTranslation } from "@/lib/useTranslation";
-
 interface TestimonialCard {
   quoteKey: string;
   name: string;
   roleKey: string;
   initials: string;
 }
-
 const TESTIMONIALS: TestimonialCard[] = [
   {
     quoteKey: "home.testimonials.t1.quote",
@@ -26,9 +23,8 @@ const TESTIMONIALS: TestimonialCard[] = [
     initials: "KL",
   },
 ];
-
 export default function HomeTestimonials() {
-  const { t: trans, lang } = useTranslation();
+  const { t: trans } = useTranslation();
   return (
     <section className="home-section bg-white py-16 lg:py-20">
       <div className="home-content max-w-7xl mx-auto px-6 sm:px-8">
@@ -36,15 +32,11 @@ export default function HomeTestimonials() {
           {/* Left — heading */}
           <div className="w-full lg:w-1/3 flex flex-col justify-between gap-8">
             <div>
-              {lang !== "en" && (
-                <p className="text-muted-foreground font-bold text-xs tracking-[0.3em]  mb-4">
-                  {trans("home.testimonials.eyebrow")}
-                </p>
-              )}
+              {false}
               <h2 className="home-section-title font-black text-2xl md:text-3xl lg:text-[38px] text-[#001f4d] tracking-tight leading-[1.05]">
                 {trans("home.testimonials.headline")}
               </h2>
-              {lang !== "en" && <div className="w-14 h-[3px] bg-slate-300 mt-6" />}
+              {false}
             </div>
             <a
               href="#contact"

@@ -79,10 +79,14 @@ function expandUrlEntry(entry: UrlEntry): string[] {
       href: `${BASE_URL}${localizedPath(entry.path, lang)}`,
     })),
     // x-default points to the un-prefixed English version.
-    ...(languages.includes(DEFAULT_LANG) ? [{
-      hreflang: "x-default",
-      href: `${BASE_URL}${localizedPath(entry.path, DEFAULT_LANG)}`,
-    }] : []),
+    ...(languages.includes(DEFAULT_LANG)
+      ? [
+          {
+            hreflang: "x-default",
+            href: `${BASE_URL}${localizedPath(entry.path, DEFAULT_LANG)}`,
+          },
+        ]
+      : []),
   ];
 
   const alternateLines = alternates.map(
@@ -110,6 +114,7 @@ const corePages: UrlEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/products", changefreq: "weekly", priority: "0.9" },
   { path: "/about", changefreq: "yearly", priority: "0.6" },
+  { path: "/capabilities", changefreq: "monthly", priority: "0.7" },
   { path: "/contact", changefreq: "yearly", priority: "0.7" },
 ];
 

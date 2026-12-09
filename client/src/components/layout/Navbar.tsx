@@ -1,7 +1,7 @@
 /*
  * Navbar.tsx — Swiss Brutalist Navigation
  *
- * Desktop: Industrial Blades ▾ · Mixer Wear Parts ▾ · News · About · Contact · CTA
+ * Desktop: Industrial Blades ▾ · Mixer Wear Parts ▾ · Company ▾ · News · Contact · CTA
  * Mobile:  MobileNavigation provides the header and full-screen menu
  *
  * Two product mega menus:
@@ -65,8 +65,25 @@ const DESKTOP_CATEGORY_ORDER = [
   "other-custom-blades",
 ];
 
-const megaMenuHeading = "font-black text-[18px] leading-snug text-[#001f4d] hover:text-[#001f4d]/60 underline-offset-2 hover:underline transition-all cursor-pointer";
-const megaMenuItem = "text-[16px] text-muted-foreground hover:text-[#001f4d] hover:translate-x-1 transition-all leading-relaxed py-0.5 cursor-pointer";
+const FEATURED_BLADE_IDS: Record<string, readonly string[]> = {
+  "slitter-knives": [
+    "nonwoven-slitter-knives",
+    "metal-coil-slitting-knives",
+    "corrugated-slitter-scorer-blades",
+  ],
+  "shredder-blades": [
+    "twin-shaft-blades-recycling",
+    "tire-shredder-blades",
+    "single-shaft-shredder-blades",
+  ],
+};
+
+const megaMenuHeading =
+  "font-sans text-[18px] font-semibold leading-6 tracking-normal text-navy hover:text-action-hover transition-colors";
+const megaMenuItem =
+  "font-sans text-[16px] font-normal leading-6 tracking-normal text-muted-foreground hover:text-action-hover transition-colors";
+const megaMenuBrowseLink =
+  "inline-flex items-center gap-1 font-sans text-[16px] font-semibold leading-6 tracking-normal text-navy hover:text-action-hover transition-colors";
 
 function ProductsMegaMenu({ onClose }: { onClose: () => void }) {
   const lang = useLang();
@@ -82,6 +99,10 @@ function ProductsMegaMenu({ onClose }: { onClose: () => void }) {
     );
     return ordered.map(category => {
       const catBlades = blades.filter(b => b.category === category.category);
+      const featuredIds = FEATURED_BLADE_IDS[category.slug];
+      const links = featuredIds
+        ? featuredIds.flatMap(id => catBlades.filter(blade => blade.id === id))
+        : catBlades.slice(0, 3);
       return {
         slug: category.slug,
         shortName: category.shortName,
@@ -89,72 +110,76 @@ function ProductsMegaMenu({ onClose }: { onClose: () => void }) {
         // Curated categories use their dedicated 4:3 nav thumbnail; everything
         // else keeps the original behavior (first product's own photo, falling
         // back to category.heroImage) so untouched categories don't shift.
-        icon: categoryThumbnail(category.slug, category.heroImage, catBlades[0]),
-        links: catBlades.slice(0, 3),
-        hasMore: catBlades.length > 3,
+        icon: categoryThumbnail(
+          category.slug,
+          category.heroImage,
+          catBlades[0]
+        ),
+        links,
+        hasMore: catBlades.length > links.length,
       };
     });
   }, [lang]);
 
   return (
-    <div className="absolute top-full left-0 right-0 bg-white border-t-2 border-[#001f4d] border-b border-slate-200 shadow-none z-50 overflow-hidden">
-      <div className="home-content max-w-7xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-3 gap-x-6 gap-y-7">
+    <div className="absolute top-full left-0 right-0 max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain bg-white border-t-2 border-[#001f4d] border-b border-slate-200 shadow-none z-50">
+      <div className="home-content max-w-7xl mx-auto px-6 py-3">
+        <div className="grid grid-cols-3 gap-x-5 gap-y-2">
           {groups.map(group => (
-            <div key={group.slug} className="flex gap-3 min-w-0 group/card">
-              <Link href={group.href}>
-                <div
-                  onClick={onClose}
-                  className="w-[128px] h-[96px] flex-shrink-0 bg-white overflow-hidden cursor-pointer"
-                >
-                  <img
-                    src={group.icon}
-                    alt={group.shortName}
-                    loading="eager"
-                    decoding="async"
-                    width={128}
-                    height={96}
-                    // object-contain (not cover): curated 4:3 thumbnails already
-                    // fill the frame exactly, but the other categories still
-                    // fall back to a square product photo — contain shows that
-                    // in full instead of cropping the top/bottom off a circle.
-                    className="w-full h-full object-contain p-1.5 group-hover/card:scale-110 transition-transform duration-300"
-                  />
-                </div>
+            <div
+              key={group.slug}
+              className="flex min-w-0 gap-2 min-[1440px]:gap-3"
+            >
+              <Link
+                href={group.href}
+                onClick={onClose}
+                aria-label={group.shortName}
+                className="group/card block shrink-0"
+              >
+                <img
+                  src={group.icon}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                  width={128}
+                  height={96}
+                  className="h-[72px] w-24 object-contain min-[1440px]:h-24 min-[1440px]:w-32 min-[1440px]:p-1.5 motion-safe:group-hover/card:scale-105 transition-transform duration-300"
+                />
               </Link>
-
               <div className="min-w-0 flex-1">
-                <Link href={group.href}>
-                  <p
-                    onClick={onClose}
-                    className={`${megaMenuHeading} mb-2`}
-                  >
-                    {group.shortName}
-                  </p>
+                <Link
+                  href={group.href}
+                  onClick={onClose}
+                  className={`${megaMenuHeading} mb-1 block`}
+                >
+                  {group.shortName}
                 </Link>
-
-                {group.links.map(blade => (
-                  <Link key={blade.id} href={blade.link}>
-                    <div
-                      onClick={onClose}
-                      className={megaMenuItem}
-                    >
-                      · {blade.name}
-                    </div>
-                  </Link>
-                ))}
+                <ul className="space-y-1">
+                  {group.links.map(blade => (
+                    <li key={blade.id}>
+                      <Link
+                        href={blade.link}
+                        onClick={onClose}
+                        className={`${megaMenuItem} block ${lang === "en" ? "whitespace-nowrap" : ""}`}
+                      >
+                        <span aria-hidden="true">· </span>
+                        {blade.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
                 {group.hasMore && (
-                  <Link href={group.href}>
-                    <div
-                      onClick={onClose}
-                      className="mt-1.5 inline-flex items-center gap-1 text-[16px] font-bold text-[#003366] hover:text-[#001f4d] hover:gap-1.5 transition-all cursor-pointer"
-                    >
-                      {t("navbar.viewAll")}
-                      <ChevronRight
-                        className="w-3.5 h-3.5"
-                        strokeWidth={2.5}
-                      />
-                    </div>
+                  <Link
+                    href={group.href}
+                    onClick={onClose}
+                    className={`${megaMenuBrowseLink} mt-1`}
+                  >
+                    {t("navbar.viewAll")}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-3.5"
+                      strokeWidth={2}
+                    />
                   </Link>
                 )}
               </div>
@@ -163,12 +188,9 @@ function ProductsMegaMenu({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Bottom link — View All Products */}
-        <div className="mt-4 pt-3 border-t border-slate-200 text-right">
+        <div className="mt-2 pt-2 border-t border-slate-200 text-end">
           <Link href="/products">
-            <span
-              onClick={onClose}
-              className="inline-flex items-center gap-1 font-sans text-[14px] font-bold tracking-[0.15em] text-[#003366] hover:text-[#001f4d] transition-colors cursor-pointer "
-            >
+            <span onClick={onClose} className={megaMenuBrowseLink}>
               {t("cta.viewAllProducts")}
               <ChevronRight className="w-3 h-3" strokeWidth={2.5} />
             </span>
@@ -189,10 +211,10 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
   const scene = `/images/mixer-parts/hero/${active.id}-scene.webp`;
 
   return (
-    <div className="absolute top-full left-0 right-0 bg-white border-t-2 border-[#001f4d] border-b border-slate-200 shadow-none z-50 overflow-hidden">
+    <div className="absolute top-full left-0 right-0 bg-white border-t-2 border-[#001f4d] border-b border-slate-200 shadow-none z-50 max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain">
       <div className="home-content max-w-7xl mx-auto px-6 sm:px-8 py-7 flex gap-0">
         {/* ── Col 1: Browse by plant type (20%) ────────────────────────── */}
-        <div className="w-[24%] flex-shrink-0 flex flex-col border-r border-slate-200 pr-5">
+        <div className="w-[24%] flex-shrink-0 flex flex-col border-e border-slate-200 pe-5">
           <nav className="flex flex-col gap-0.5 flex-1">
             {mixerCategories.map((cat, i) => {
               const isActive = i === activeIdx;
@@ -201,17 +223,15 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
                   <div
                     onMouseEnter={() => setActiveIdx(i)}
                     onClick={onClose}
-                    className={`flex items-center gap-2 py-2 px-3 border-l-2 transition-colors duration-150 group ${
+                    className={`flex items-center gap-2 py-2 px-3 border-s-2 transition-colors duration-150 group ${
                       isActive
                         ? "border-[#001f4d] bg-slate-50 text-[#001f4d]"
                         : "border-transparent text-muted-foreground hover:border-[#001f4d] hover:bg-slate-50 hover:text-[#001f4d]"
                     }`}
                   >
-                    <span className={megaMenuHeading}>
-                      {cat.name}
-                    </span>
+                    <span className={megaMenuHeading}>{cat.name}</span>
                     <ChevronRight
-                      className={`w-3 h-3 ml-auto flex-shrink-0 transition-opacity ${
+                      className={`w-3 h-3 ms-auto flex-shrink-0 transition-opacity ${
                         isActive
                           ? "opacity-60"
                           : "opacity-0 group-hover:opacity-40"
@@ -226,7 +246,7 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
           <Link href="/mixer-wear-parts">
             <div
               onClick={onClose}
-              className="mt-5 pl-3 inline-flex items-center gap-1 font-sans text-[14px] font-bold tracking-[0.15em] text-[#003366] hover:text-[#001f4d] transition-colors cursor-pointer "
+              className={`${megaMenuBrowseLink} mt-5 ps-3`}
             >
               {t("navbar.viewAllMixerParts")}
               <ChevronRight className="w-3 h-3" strokeWidth={2.5} />
@@ -239,10 +259,7 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-3 gap-x-4 gap-y-4">
             {parts.map(p => (
               <Link key={p.id} href={p.link}>
-                <div
-                  onClick={onClose}
-                  className="group cursor-pointer"
-                >
+                <div onClick={onClose} className="group cursor-pointer">
                   <div className="w-full aspect-[4/3] bg-slate-50 overflow-hidden mb-2 flex items-center justify-center">
                     <img
                       src={p.image}
@@ -252,8 +269,10 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
                       className="w-full h-full object-contain p-2 mix-blend-multiply group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
-                  <p className={`${megaMenuItem} text-center`}>
-                    · {p.name.replace(/^(Concrete|Asphalt)\s+/, "")}
+                  <p
+                    className={`${megaMenuItem} text-center ${lang === "en" ? "whitespace-nowrap" : ""}`}
+                  >
+                    {p.name.replace(/^(Concrete|Asphalt)\s+/, "")}
                   </p>
                 </div>
               </Link>
@@ -262,7 +281,7 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* ── Col 3: active plant scene + CTA (28%) ────────────────────── */}
-        <div className="w-[28%] flex-shrink-0 flex flex-col justify-center border-l border-slate-200 pl-6">
+        <div className="w-[28%] flex-shrink-0 flex flex-col justify-center border-s border-slate-200 ps-6">
           <Link href={active.link} className="block w-full">
             <div
               onClick={onClose}
@@ -276,11 +295,11 @@ function MixerMenu({ onClose }: { onClose: () => void }) {
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#001f4d]/85 via-[#001f4d]/25 to-transparent" />
-              <div className="absolute bottom-0 left-0 p-4">
-                <p className="font-black text-[16px] text-white tracking-tight leading-tight">
+              <div className="absolute bottom-0 start-0 p-4">
+                <p className="font-sans text-[18px] font-semibold leading-6 tracking-normal text-white">
                   {active.name}
                 </p>
-                <p className="mt-1 inline-flex items-center gap-1 font-sans text-[12px] text-white/80 tracking-[0.18em]">
+                <p className="mt-1 inline-flex items-center gap-1 font-sans text-[16px] font-normal leading-6 tracking-normal text-white">
                   {t("navbar.browse")} {parts.length} {t("navbar.parts")}
                   <ChevronRight className="w-3 h-3" strokeWidth={2} />
                 </p>
@@ -299,19 +318,22 @@ export default function Navbar() {
   const categories = getCategories(lang);
   const [location, navigate] = useLocation();
 
-  // News / About / Contact — computed per-render so locale changes are reflected.
+  // Company pages share the same navigation across published languages.
   const NAV_LINKS = [
     { label: t("nav.news"), path: "/news" },
-    { label: t("nav.about"), path: "/about" },
     { label: t("nav.contact"), path: "/contact" },
   ];
   const [productsOpen, setProductsOpen] = useState(false);
   const [mixerOpen, setMixerOpen] = useState(false);
+  const [companyOpen, setCompanyOpen] = useState(false);
+  const companyContainer = useRef<HTMLDivElement>(null);
+  const companyTrigger = useRef<HTMLButtonElement>(null);
+  const companyMenu = useRef<HTMLDivElement>(null);
   const productsTrigger = useRef<HTMLButtonElement>(null);
   const mixerTrigger = useRef<HTMLButtonElement>(null);
   const productsMenu = useRef<HTMLDivElement>(null);
   const mixerMenu = useRef<HTMLDivElement>(null);
-  const keyboardMenu = useRef<"products" | "mixer" | null>(null);
+  const keyboardMenu = useRef<"products" | "mixer" | "company" | null>(null);
   const [hidden, setHidden] = useState(false);
   const lastScrollY = useRef(0);
   const productsCloseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -320,19 +342,57 @@ export default function Navbar() {
   const mixerCloseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   );
+  const companyCloseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
   const lastProdClickTime = useRef(0);
 
   useEffect(() => {
+    clearTimeout(companyCloseTimer.current);
+    setCompanyOpen(false);
+  }, [location]);
+
+  useEffect(
+    () => () => {
+      clearTimeout(productsCloseTimer.current);
+      clearTimeout(mixerCloseTimer.current);
+      clearTimeout(companyCloseTimer.current);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!companyOpen) return;
+    const closeOutside = (event: globalThis.PointerEvent) => {
+      if (!companyContainer.current?.contains(event.target as Node)) {
+        setCompanyOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [companyOpen]);
+
+  useEffect(() => {
     const target = keyboardMenu.current;
-    if ((target === "products" && productsOpen) || (target === "mixer" && mixerOpen)) {
+    if (
+      (target === "products" && productsOpen) ||
+      (target === "mixer" && mixerOpen) ||
+      (target === "company" && companyOpen)
+    ) {
       keyboardMenu.current = null;
       const frame = requestAnimationFrame(() => {
-        (target === "products" ? productsMenu : mixerMenu).current
-          ?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+        (target === "products"
+          ? productsMenu
+          : target === "mixer"
+            ? mixerMenu
+            : companyMenu
+        ).current
+          ?.querySelector<HTMLElement>("a[href], button:not([disabled])")
+          ?.focus();
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [productsOpen, mixerOpen]);
+  }, [productsOpen, mixerOpen, companyOpen]);
 
   // Hide on scroll-down, reveal on scroll-up
   useEffect(() => {
@@ -344,6 +404,7 @@ export default function Navbar() {
         setHidden(true);
         setProductsOpen(false);
         setMixerOpen(false);
+        setCompanyOpen(false);
       } else if (y < lastScrollY.current - 4) {
         setHidden(false);
       }
@@ -374,7 +435,9 @@ export default function Navbar() {
   const openProducts = () => {
     clearTimeout(productsCloseTimer.current);
     clearTimeout(mixerCloseTimer.current);
+    clearTimeout(companyCloseTimer.current);
     setMixerOpen(false);
+    setCompanyOpen(false);
     setProductsOpen(true);
   };
   const closeProducts = () => {
@@ -385,11 +448,30 @@ export default function Navbar() {
   const openMixer = () => {
     clearTimeout(mixerCloseTimer.current);
     clearTimeout(productsCloseTimer.current);
+    clearTimeout(companyCloseTimer.current);
     setProductsOpen(false);
+    setCompanyOpen(false);
     setMixerOpen(true);
   };
   const closeMixer = () => {
     mixerCloseTimer.current = setTimeout(() => setMixerOpen(false), 120);
+  };
+
+  const openCompany = () => {
+    clearTimeout(companyCloseTimer.current);
+    clearTimeout(productsCloseTimer.current);
+    clearTimeout(mixerCloseTimer.current);
+    setProductsOpen(false);
+    setMixerOpen(false);
+    setCompanyOpen(true);
+  };
+  const closeCompany = () => {
+    clearTimeout(companyCloseTimer.current);
+    companyCloseTimer.current = setTimeout(() => {
+      if (!companyMenu.current?.contains(document.activeElement)) {
+        setCompanyOpen(false);
+      }
+    }, 180);
   };
 
   const handleProductsClick = () => {
@@ -427,15 +509,21 @@ export default function Navbar() {
           } else if (mixerOpen) {
             setMixerOpen(false);
             mixerTrigger.current?.focus();
+          } else if (companyOpen) {
+            setCompanyOpen(false);
+            companyTrigger.current?.focus();
           }
         }}
         onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
             setProductsOpen(false);
             setMixerOpen(false);
+            setCompanyOpen(false);
           }
         }}
-        className={`font-nav fixed top-0 left-0 right-0 z-50 bg-white border-b border-slate-200 shadow-none transition-transform duration-300 ease-in-out ${
+        className={`font-nav rtl:[&_.lucide-chevron-right]:rotate-180 fixed top-0 left-0 right-0 z-50 bg-white border-b border-slate-200 shadow-none transition-transform duration-300 ease-in-out ${
           hidden ? "-translate-y-full" : "translate-y-0"
         }`}
       >
@@ -454,8 +542,11 @@ export default function Navbar() {
                 />
                 <span className="font-black text-[16px] tracking-[0.12em] text-[#001f4d]  leading-none">
                   SUREAY
-                  <span className={lang === "en" ? undefined : "xl:max-2xl:sr-only"}>
-                    {" "}MACHINERY
+                  <span
+                    className={lang === "en" ? undefined : "xl:max-2xl:sr-only"}
+                  >
+                    {" "}
+                    MACHINERY
                   </span>
                 </span>
               </div>
@@ -463,7 +554,9 @@ export default function Navbar() {
 
             {/* ── Desktop nav ────────────────────────────────────────────── */}
             <div className="hidden xl:flex flex-1 items-center gap-2 2xl:gap-4">
-              <div className={`flex flex-1 items-center ${lang === "en" ? "justify-end gap-8 pr-4 2xl:gap-10 2xl:pr-6" : "justify-evenly gap-2 2xl:gap-3"}`}>
+              <div
+                className={`flex flex-1 items-center ${lang === "en" ? "justify-end gap-8 pr-4 2xl:gap-10 2xl:pr-6" : "justify-evenly gap-2 2xl:gap-3"}`}
+              >
                 {/* Industrial Blades — blade categories + by-industry mega menu */}
                 {/* A scrolling header can pass under a stationary pointer. */}
                 <div onMouseMove={openProducts} onMouseLeave={closeProducts}>
@@ -475,7 +568,11 @@ export default function Navbar() {
                     onClick={event => {
                       if (event.detail === 0) {
                         if (productsOpen) {
-                          productsMenu.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+                          productsMenu.current
+                            ?.querySelector<HTMLElement>(
+                              "a[href], button:not([disabled])"
+                            )
+                            ?.focus();
                         } else {
                           keyboardMenu.current = "products";
                           openProducts();
@@ -505,7 +602,11 @@ export default function Navbar() {
                     onClick={event => {
                       if (event.detail === 0) {
                         if (mixerOpen) {
-                          mixerMenu.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+                          mixerMenu.current
+                            ?.querySelector<HTMLElement>(
+                              "a[href], button:not([disabled])"
+                            )
+                            ?.focus();
                         } else {
                           keyboardMenu.current = "mixer";
                           openMixer();
@@ -524,6 +625,108 @@ export default function Navbar() {
                   </button>
                 </div>
 
+                <div
+                  ref={companyContainer}
+                  onMouseEnter={openCompany}
+                  onMouseLeave={closeCompany}
+                  onFocusCapture={() => clearTimeout(companyCloseTimer.current)}
+                  onBlur={event => {
+                    if (
+                      !event.currentTarget.contains(
+                        event.relatedTarget as Node | null
+                      )
+                    ) {
+                      setCompanyOpen(false);
+                    }
+                  }}
+                >
+                  <button
+                    ref={companyTrigger}
+                    type="button"
+                    className={`${linkCls(companyOpen || location === "/about" || location === "/capabilities")} flex min-h-11 items-center gap-1`}
+                    aria-expanded={companyOpen}
+                    aria-controls="company-navigation"
+                    onKeyDown={event => {
+                      if (event.key !== "ArrowDown") return;
+                      event.preventDefault();
+                      if (companyOpen) {
+                        companyMenu.current
+                          ?.querySelector<HTMLElement>("a[href]")
+                          ?.focus();
+                      } else {
+                        keyboardMenu.current = "company";
+                        openCompany();
+                      }
+                    }}
+                    onClick={() => {
+                      if (companyOpen) {
+                        setCompanyOpen(false);
+                      } else {
+                        openCompany();
+                      }
+                    }}
+                  >
+                    {t("nav.company")}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`size-3 shrink-0 transition-transform duration-200 ${companyOpen ? "rotate-180" : ""}`}
+                      strokeWidth={2.5}
+                    />
+                  </button>
+                  <div
+                    ref={companyMenu}
+                    id="company-navigation"
+                    hidden={!companyOpen}
+                    className="absolute inset-x-0 top-full max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain border-t-2 border-navy border-b border-slate-200 bg-white"
+                  >
+                    <div className="home-content mx-auto grid max-w-7xl grid-cols-[1.1fr_0.8fr_1fr] items-center gap-12 px-6 py-7">
+                      <div>
+                        <p className="font-sans text-[24px] font-semibold leading-8 tracking-normal text-navy">
+                          {t("navbar.companyTitle")}
+                        </p>
+                        <p className="mt-4 max-w-[36ch] font-sans text-[16px] font-normal leading-6 tracking-normal text-muted-foreground">
+                          {t("navbar.companyDescription")}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-start gap-5 border-s border-slate-200 ps-10">
+                        <Link
+                          href="/about"
+                          aria-current={
+                            location === "/about" ? "page" : undefined
+                          }
+                          onClick={() => setCompanyOpen(false)}
+                          className={`${megaMenuHeading} inline-flex min-h-11 items-center hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0068ad] aria-[current=page]:text-action-hover`}
+                        >
+                          {t("nav.about")}
+                        </Link>
+                        <Link
+                          href="/capabilities"
+                          aria-current={
+                            location === "/capabilities" ? "page" : undefined
+                          }
+                          onClick={() => setCompanyOpen(false)}
+                          className={`${megaMenuHeading} inline-flex min-h-11 items-center hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0068ad] aria-[current=page]:text-action-hover`}
+                        >
+                          {t("nav.capabilities")}
+                        </Link>
+                      </div>
+                      <div className="aspect-[16/9] w-full max-w-[440px] justify-self-end overflow-hidden bg-slate-100">
+                        <img
+                          src="/images/about/factory-aerial-640w.webp"
+                          srcSet="/images/about/factory-aerial-640w.webp 640w, /images/about/factory-aerial-960w.webp 960w"
+                          sizes="(min-width: 1536px) 440px, 30vw"
+                          alt={t("companyAbout.hero.alt")}
+                          width={640}
+                          height={364}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover object-bottom"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {NAV_LINKS.map(item => (
                   <Link key={item.path} href={item.path}>
                     <span className={linkCls(isActive(item.path))}>
@@ -531,7 +734,6 @@ export default function Navbar() {
                     </span>
                   </Link>
                 ))}
-
               </div>
 
               <Link
@@ -543,7 +745,6 @@ export default function Navbar() {
 
               <LanguageSwitcher variant="light" />
             </div>
-
           </div>
         </div>
 
@@ -554,8 +755,8 @@ export default function Navbar() {
               className="hidden xl:block"
               ref={productsMenu}
               initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0, pointerEvents: "auto" }}
+              exit={{ opacity: 0, y: -8, pointerEvents: "none" }}
               transition={{ duration: 0.18, ease: "easeOut" }}
               onMouseEnter={openProducts}
               onMouseLeave={closeProducts}
@@ -573,8 +774,8 @@ export default function Navbar() {
               className="hidden xl:block"
               ref={mixerMenu}
               initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0, pointerEvents: "auto" }}
+              exit={{ opacity: 0, y: -8, pointerEvents: "none" }}
               transition={{ duration: 0.18, ease: "easeOut" }}
               onMouseEnter={openMixer}
               onMouseLeave={closeMixer}

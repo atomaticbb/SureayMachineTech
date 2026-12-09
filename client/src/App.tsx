@@ -22,7 +22,9 @@ const importProductListPage = () => import("./pages/ProductListPage");
 const importProductDetail = () => import("./pages/ProductDetail");
 
 const initialPath =
-  typeof window !== "undefined" ? stripLangPrefix(window.location.pathname) : "";
+  typeof window !== "undefined"
+    ? stripLangPrefix(window.location.pathname)
+    : "";
 const isProductsEntryPath = /^\/products(?:\/|$)/.test(initialPath);
 
 if (isProductsEntryPath) {
@@ -59,6 +61,10 @@ const MixerProductDetail = lazyWithRetry(
   "mixer-product-detail"
 );
 const About = lazyWithRetry(() => import("./pages/About"), "about");
+const Capabilities = lazyWithRetry(
+  () => import("./pages/Capabilities"),
+  "capabilities"
+);
 const Contact = lazyWithRetry(() => import("./pages/Contact"), "contact");
 const News = lazyWithRetry(() => import("./pages/News"), "news");
 const NewsDetail = lazyWithRetry(
@@ -221,7 +227,9 @@ function Router() {
   const isBladePage =
     /^\/(?:products|categories)(?:\/|$)/.test(location) ||
     location === "/custom" ||
-    /^\/(?:plastic|metal|paper|new-energy|converting|wood)-industry\/?$/.test(location);
+    /^\/(?:plastic|metal|paper|new-energy|converting|wood)-industry\/?$/.test(
+      location
+    );
 
   useEffect(() => {
     if (location === "/" || location === "/about" || location === "/contact") {
@@ -256,7 +264,10 @@ function Router() {
   return (
     <div
       className={
-        (lang === "en" && !location.startsWith("/admin")) || isBladePage
+        (lang === "en" && !location.startsWith("/admin")) ||
+        isBladePage ||
+        location === "/" ||
+        /^\/(?:about|capabilities)\/?$/.test(location)
           ? "english-site"
           : undefined
       }
@@ -269,7 +280,10 @@ function Router() {
 
             {/* Products — blade-only architecture */}
             <Route path="/products" component={ProductListPage} />
-            <Route path="/products/metal-cold-saw-blades" component={NotFound} />
+            <Route
+              path="/products/metal-cold-saw-blades"
+              component={NotFound}
+            />
             <Route path="/categories/cold-saw-blades" component={NotFound} />
             <Route path="/products/:id" component={ProductDetail} />
             <Route path="/categories/:slug" component={CategoryAggregation} />
@@ -299,6 +313,7 @@ function Router() {
 
             {/* Static pages */}
             <Route path="/about" component={About} />
+            <Route path="/capabilities" component={Capabilities} />
             <Route path="/contact" component={Contact} />
             <Route path="/privacy-policy" component={PrivacyPolicy} />
             <Route path="/terms" component={Terms} />

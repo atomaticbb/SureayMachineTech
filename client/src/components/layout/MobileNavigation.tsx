@@ -86,7 +86,18 @@ function MenuLinks({ onNavigate }: { onNavigate: () => void }) {
       label: t("nav.mixerWearParts"),
       links: [
         { href: "/mixer-wear-parts", label: t("navbar.viewAllMixerParts") },
-        ...getMixerCategories(lang).map(c => ({ href: c.link, label: c.name })),
+        ...getMixerCategories(lang).map(c => ({
+          href: c.link,
+          label: c.name,
+        })),
+      ],
+    },
+    {
+      id: "company",
+      label: t("nav.company"),
+      links: [
+        { href: "/about", label: t("nav.about") },
+        { href: "/capabilities", label: t("nav.capabilities") },
       ],
     },
   ];
@@ -147,7 +158,6 @@ function MenuLinks({ onNavigate }: { onNavigate: () => void }) {
           );
         })}
         {mainLink("/news", t("nav.news"))}
-        {mainLink("/about", t("nav.about"))}
         {mainLink("/contact", t("nav.contact"))}
       </ul>
     </nav>

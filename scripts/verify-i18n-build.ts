@@ -22,10 +22,7 @@ import { bladeDetailPages } from "../client/src/data/blades.ts";
 import { BLADE_CATEGORIES } from "../client/src/data/blade-categories.ts";
 import { ALL_DISPATCHES } from "../client/src/data/news.ts";
 import { mixerParts, mixerCategories } from "../client/src/data/mixerParts.ts";
-import {
-  getPageLanguages,
-  localizedPath,
-} from "../client/src/lib/i18n.ts";
+import { getPageLanguages, localizedPath } from "../client/src/lib/i18n.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, "../dist/public");
@@ -36,6 +33,7 @@ const CANONICAL_ROUTES: string[] = [
   "/",
   "/products",
   "/about",
+  "/capabilities",
   "/contact",
   "/custom",
   "/plastic-industry",

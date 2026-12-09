@@ -91,3 +91,24 @@ describe("translate", () => {
     // strings before writing the JSON. Tracked in Task 2.4 validation.
   });
 });
+
+describe("published company and homepage content", () => {
+  it.each(SUPPORTED_LANGS)(
+    "has complete content and interpolation tokens in %s",
+    lang => {
+      const english = _getDictionaryForTest("en");
+      const dictionary = _getDictionaryForTest(lang);
+      const keys = Object.keys(english).filter(key =>
+        /^(companyAbout\.|capabilities\.|inquiry\.|home\.hero\.|navbar\.company|nav\.(company|capabilities)$)/.test(
+          key
+        )
+      );
+      for (const key of keys) {
+        expect(dictionary[key], key).toBeTruthy();
+        const tokens = (value: string) =>
+          (value.match(/\{[a-z]+\}/g) ?? []).sort();
+        expect(tokens(dictionary[key]), key).toEqual(tokens(english[key]));
+      }
+    }
+  );
+});
