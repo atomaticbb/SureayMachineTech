@@ -110,6 +110,9 @@ tmpclaude-*-cwd
 # (~75 MB), which must never reach the repo or the Docker build context.
 .claude/
 
+# Local design review notes
+/.impeccable/
+
 # Only the complete catalog is supplied as a finished PDF.
 client/public/catalogs/*
 !client/public/catalogs/sureay-complete-product-catalog.pdf
