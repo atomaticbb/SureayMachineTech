@@ -267,3 +267,10 @@ Die-Face 页面保留原有轮廓图与 45 × 25 mm 绘图示例。旧尺寸表�
 调研中 SGS-L 的 200 / 300 / 400 mm 是设备工作宽，与原 Reduction Engineering SGS 行的平台对应尚未明确，不改写原行。模板直径和过滤机型号也不充作刀片尺寸。此四款没有足够完整的新增尺寸行；Wood 的 Biber 独立补充见对应报告。Optional Coatings 与其余技术参数保持本次修改前的数据，未重发其他语言。
 
 验收：类型检查及十四项目录测试通过；六页桌面与手机表头、全部四十一行及规格结构化数据一致，原四十行数据逐字段对照历史基线通过。其他三十三款产品和草稿无变化，四十八个语言数据文件无变化。模面刀英文说明已移除，十一张图纸与既有法语说明仍在。
+
+## 2026-12-14 英文 Plastic Granulator Blades 调整与发布
+
+- 12 月 14 日复核 Windsor.ai 接入的 GSC 数据。11 月 14 日至 12 月 11 日，该页获 668 次展示和 4 次点击。完整查询 `plastic granulator blades` 和 `plastic granulator knives` 分别获 138 和 53 次展示。[Mastercut](https://mastercut.co.uk/machineknives/plastic-granulator-blades/) 的产品名与 [Cumberland](https://www.cumberlandplastics.com/knowledge-center/granulator-options/knives/) 的动定刀用词也支持两种称呼。厂商用词只供对照，未核实实时 Google 名次。
+- 本地 SEO 标题为 `Plastic Granulator Blades | Rotor & Bed Knives | Sureay`，H1 为 `Plastic Granulator Blades – Rotor & Bed Knives`。保留目录名、网址和摘要。沿用 12 月 8 日提交 `5abc71f` 的两张表，用 SR002805、SR002807 对照同尺寸不同孔距，用 SR002811、SR002812 对照同机型不同刀位和原件号。询价提示同步调整。标题与正文同批变化，后续需以实际发布日和重新抓取情况为准评估整页表现。
+- 8 行孔位与 6 行机型数据逐项比对一致。已检查本地 320、375、768、1440 px 页面、两张表的切换、8 条 FAQ、Product 数据及询价定位。375、768、1440 px 下主图分别加载 320、384、640 px WebP。
+- 本次调整已随生产版本 [`c8b8ab3`](https://github.com/atomaticbb/SureayMachineTech/actions/runs/49257428615) 上线。

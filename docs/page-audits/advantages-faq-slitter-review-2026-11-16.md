@@ -323,6 +323,8 @@ Claude 对尾部通用题、标记不足、泛化价值与来源可回查性的�
 
 ## 09 Tungsten Carbide Slitter Knives
 
+2026-12-14 用户确认旧技术图 `tungsten-carbide-slitter-knives-detail.webp` 的两件实物是钢基镶硬质合金环的复卷机底刀。随后按用户指定，英文主图改用 `tungsten-carbide-slitter-knives-03.webp`，技术图改用 `tungsten-carbide-slitter-knives-01.webp`，保留无图注的版式。旧图的结构确认仅适用于旧图，第一条 FAQ 按刀体结构解释区别。
+
 `tungsten-carbide-slitter-knives` · 主意图：carbide slitter knives、solid vs tipped、grade/construction。应用尺寸继续由纸／箔／电极／钢卷页解释，不能建立重复应用介绍集合。
 
 **当前问题：**牌号与构造价值退化为选择步骤；原站也有未经核实的成本／寿命倍数。**选题症状（非已统计客诉）：**微崩口、冲击碎裂、磨钝、重磨后的尺寸／刃型不符。

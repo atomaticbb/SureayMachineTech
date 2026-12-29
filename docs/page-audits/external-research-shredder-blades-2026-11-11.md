@@ -251,3 +251,19 @@ Sureay 已确认 WEIMA、SSI、ELDAN、BHS 和 ANDRITZ 属于适配应用范围�
 | 单轴转子刀 | 主图展示了不同孔座的刀块 | 一款常做刀块的长 × 宽 × 厚、孔型及刀座或件号。照片中的表面颜色先按外观记录 |
 | 单轴配套定刀 | 主图展示有齿形及槽孔的定刀 | 可公开的一组配对转子刀与定刀件号或图纸，带定刀尺寸、孔距和刃型 |
 | 筛网 | 主图展示弧形圆孔筛网 | 常供孔型、孔径、孔距、板厚、半径和固定孔位。先用一件已做过的筛网图核对 |
+
+## 2026-12-14 · 通用双轴英文详情页复核与发布
+
+本节仅更新 [Twin-Shaft Shredder Blades](https://sureay.com/products/twin-shaft-blades-recycling) 的历史待确认项。沿用 [11 月 16 日的同页关键词分工](../seo-audits/blades-2026-11-16-recycling-wood-other.md#L82) 和 [12 月 14 日的搜索基线](../seo-audits/sureay-audit-2026-12-14.md#L14)。英文页调整已随生产版本 [`c8b8ab3`](https://github.com/atomaticbb/SureayMachineTech/actions/runs/49257428615) 上线。
+
+- 用户确认主图与技术区的四爪刀盘是按图定制实例。保留 SR002101–SR002108 全部配置。客户沟通时核实六角孔测量基准，网站不说明测量口径。
+- 单片和成套刀片均可询价，隔套可按图配套。未增加主轴、清料件供货承诺。[巴西发货案例](https://sureay.com/news/twin-shaft-shredder-blades-brazil-shipment) 仅作项目实证，不绑定 SR 货号。
+- 用户确认七种钢材均可按图供货。选材表按用户提供的四组参考硬度和典型物料整理。原有 4–5 次回火说明限定在原三种钢材，未延伸到其他牌号。
+- 用户补充的机型分组与目录系列编号不对应。本次仅补充物料用途，不添加这些型号、尺寸、齿距、轴组宽度或产能值。废金属与轮胎专用产品保留各自的页面入口。
+- 本地验收覆盖 320、375、768、1440 px 宽度。实测主图在 375 / 1440 px 分别加载 320w / 480w WebP，案例图在 768 / 1440 px 分别加载 256w / 384w WebP。钢材表无横向溢出，尺寸表横滑时货号固定。验证了分类页入口、案例链接、页内询价锚点、7 项 FAQ 和规格与结构化数据的一致性。未提交表单。
+
+### 同日补充 · 英文标题用词
+
+- [10 月 17 日至 11 月 13 日存档](../seo-audits/blades-2026-11-16-recycling-wood-other.md#L65)中，完整查询 `double shaft shredder blades` 获得 46 次展示，均位 21.85。[11 月 14 日至 12 月 11 日](../seo-audits/blades-2026-12-14-page-inventory.csv#L4)为 56 次、均位 18.61。后一个周期 GSC Web 可见查询共 476 次展示，包含该完整短语的 54 个查询合计 320 次，含 `double shaft` 的查询合计 343 次，含 `twin shaft` 的查询合计 2 次。以上是本页展示，不能推算行业搜索量。
+- 12 月 14 日核对 [SHJ 刀片页](https://www.knife-chinese.com/plastic-cutting-knife/plastic-shredding-knives/double-shaft-shredder-knife.html)与 [ELDAN 撕碎机页](https://www.eldan-recycling.com/shredders/)，两种称呼均有实际使用。依用户意见将英文 SEO 标题和 H1 的主词调整为 Double Shaft Shredder Blades，后半部分分别说明定制与成套采购、通用回收用途。保留原 URL、目录卡片和摘要中的 Twin-Shaft，FAQ 继续涵盖三种名称。金属、轮胎和电池页分工不变。
+- 本地检查通过。四种宽度各有一个 H1，产品与 FAQ 结构化数据采用新主标题，分享标题与页面 title 一致。上线后分开观察两组查询的展示、点击及排名。
